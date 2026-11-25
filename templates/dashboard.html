@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard · NetGuard</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}"
+    />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
+      <a class="active" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('scan') }}">New scan</a>
+      <a href="{{ url_for('logout') }}">Log out ({{ username }})</a>
+    </nav>
+    <main class="page">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">SECURITY OVERVIEW</p>
+          <h1>Risk dashboard</h1>
+          <p class="muted">
+            Track exposure, findings, and scan activity in one place.
+          </p>
+        </div>
+        <a class="button" href="{{ url_for('scan') }}"
+          >New scan <span>+</span></a
+        >
+      </div>
+
+      <div class="stats">
+        <div><small>TOTAL SCANS</small><b>{{ totals.scans }}</b></div>
+        <div><small>CVEs IDENTIFIED</small><b>{{ risk.cves }}</b></div>
+        <div><small>AFFECTED HOSTS</small><b>{{ risk.hosts }}</b></div>
+      </div>
+
+      <section class="risk-grid">
+        {% for level in ['critical', 'high', 'medium', 'low', 'info'] %}
+        <div class="risk-card {{ level }}">
+          <span>{{ level }}</span><b>{{ risk.severity.get(level, 0) }}</b>
+        </div>
+        {% endfor %}
+      </section>
+
+      <div class="import-box">
+        <div>
+          <b>Import Nessus or OpenVAS results</b
+          ><small class="block"
+            >Bring external assessment findings into your scan history.</small
+          >
+        </div>
+        <form
+          method="post"
+          action="{{ url_for('import_report') }}"
+          enctype="multipart/form-data"
+        >
+          <input type="file" name="report" accept=".xml" required />
+          <button class="button secondary" type="submit">Import XML</button>
+        </form>
+      </div>
+
+      <div class="section-heading">
+        <h2>Recent scans</h2>
+        <span>{{ totals.completed }} completed</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Target</th>
+              <th>Mode</th>
+              <th>Status</th>
+              <th>Progress</th>
+              <th>Findings</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for scan in scans %}
+            <tr>
+              <td>
+                <a href="{{ url_for('results', scan_id=scan.id) }}"
+                  >{{ scan.target }}</a
+                ><small class="block">{{ scan.progress_message or '' }}</small>
+              </td>
+              <td><span class="mode-label">{{ scan.mode }}</span></td>
+              <td>
+                <span class="status {{ scan.status }}">{{ scan.status }}</span>
+              </td>
+              <td>
+                <div class="progress">
+                  <span style="width: {{ scan.progress or 0 }}%"></span>
+                </div>
+                <small>{{ scan.progress or 0 }}%</small>
+              </td>
+              <td>{{ scan.finding_count }}</td>
+              <td>{{ scan.created_at }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="muted">No scans yet.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

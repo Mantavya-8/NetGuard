@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Local database and generated reports
+instance/*.db
+instance/*.sqlite
+instance/*.sqlite3
+reports/*
+
+# Uploaded scan artifacts
+uploaded-report.xml
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

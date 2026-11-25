@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sign in · NetGuard</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}"
+    />
+  </head>
+  <body class="auth-page">
+    <main class="auth-shell">
+      <section class="auth-brand-panel">
+        <p class="brand">NETGUARD</p>
+        <p class="eyebrow">NETWORK SECURITY PLATFORM</p>
+        <h1>See what your network is exposing.</h1>
+        <p class="lead">
+          A focused workspace for authorized discovery, vulnerability analysis,
+          and remediation tracking.
+        </p>
+        <ul class="feature-list">
+          <li><span>01</span> Quick and deep Nmap scans</li>
+          <li><span>02</span> CVE matching with confidence</li>
+          <li><span>03</span> Actionable PDF assessments</li>
+        </ul>
+      </section>
+      <section class="auth-card">
+        <p class="eyebrow">WELCOME BACK</p>
+        <h2>Sign in to NetGuard</h2>
+        <p class="muted">Continue to your security workspace.</p>
+        {% if request.args.get('registered') %}
+        <div class="success">Account created. You can sign in now.</div>
+        {% endif %} {% if error %}
+        <div class="alert">{{ error }}</div>
+        {% endif %}
+        <form method="post" class="auth-form">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+            autofocus
+          />
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+          />
+          <button class="button" type="submit">Sign in <span>→</span></button>
+        </form>
+        <p class="auth-footer">
+          New to NetGuard?
+          <a href="{{ url_for('register') }}">Create an account</a>
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

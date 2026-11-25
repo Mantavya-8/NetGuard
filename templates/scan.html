@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>New scan · NetGuard</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}"
+    />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="active" href="{{ url_for('scan') }}">New scan</a>
+      <a href="{{ url_for('logout') }}">Log out</a>
+    </nav>
+    <main class="page">
+      <p class="eyebrow">AUTHORIZED TESTING ONLY</p>
+      <h1>Start a network scan</h1>
+      <p class="lead">
+        Choose the depth of analysis for a host or CIDR network you own or have
+        permission to assess.
+      </p>
+      {% if error %}
+      <div class="alert">{{ error }}</div>
+      {% endif %}
+      <form method="post" class="scan-form">
+        <label for="target">Target host or network</label>
+        <input
+          id="target"
+          name="target"
+          value="{{ target or '' }}"
+          placeholder="192.168.1.10 or 192.168.1.0/24"
+          required
+          autofocus
+        />
+        <div class="scan-modes">
+          <label class="mode-card">
+            <input type="radio" name="mode" value="quick" checked />
+            <span
+              ><b>Quick Scan</b
+              ><small
+                >Discover open ports and identify running services
+                quickly.</small
+              ></span
+            >
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="mode" value="deep" />
+            <span
+              ><b>Deep Scan</b
+              ><small
+                >Run selected Nmap vulnerability scripts and match detected CPEs
+                with NVD.</small
+              ></span
+            >
+          </label>
+        </div>
+        <button class="button" type="submit">Run scan <span>→</span></button>
+      </form>
+      <div class="notice">
+        <b>Scope reminder</b><br />Only scan systems where you have
+        authorization. Scans can generate traffic and may be logged by network
+        defenses.
+      </div>
+    </main>
+  </body>
+</html>

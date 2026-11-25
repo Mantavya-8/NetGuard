@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from pathlib import Path
+from xml.etree import ElementTree
+
+
+def _severity(value: str) -> str:
+    try:
+        score = float(value)
+        if score >= 9:
+            return "critical"
+        if score >= 7:
+            return "high"
+        if score >= 4:
+            return "medium"
+        return "low"
+    except ValueError:
+        value = value.lower()
+        return value if value in {"critical", "high", "medium", "low"} else "info"
+
+
+def parse_security_report(path: Path) -> tuple[str, list[dict[str, object]]]:
+    root = ElementTree.parse(path).getroot()
+    if root.find("./Report/ReportHost") is not None or root.tag.lower().endswith(
+        "nessusclientdata_v2"
+    ):
+        findings = []
+        hosts = root.findall(".//ReportHost")
+        for host in hosts:
+            target = host.get("name", "imported-host")
+            for item in host.findall("ReportItem"):
+                cve = item.findtext("cve") or ""
+                findings.append(
+                    {
+                        "host": target,
+                        "port": int(item.get("port", 0) or 0),
+                        "protocol": item.get("protocol", "tcp"),
+                        "service": item.get("svc_name", "unknown"),
+                        "product": item.findtext("plugin_name") or "",
+                        "version": "",
+                        "cpe": "",
+                        "cve_id": cve,
+                        "cvss": float(
+                            item.findtext("cvss3_base_score")
+                            or item.findtext("cvss_base_score")
+                            or 0
+                        ),
+                        "severity": _severity(item.get("risk_factor", "info")),
+                        "title": item.findtext("plugin_name") or "Nessus finding",
+                        "description": item.findtext("description") or "",
+                        "evidence": item.findtext("plugin_output") or "",
+                    }
+                )
+        return "Nessus import", findings
+    findings = []
+    for result in root.findall(".//result"):
+        host = result.findtext("host") or "imported-host"
+        port_text = result.findtext("port") or "0"
+        port = int(port_text.split("/")[0]) if port_text.split("/")[0].isdigit() else 0
+        refs = [
+            ref.get("id", "")
+            for ref in result.findall(".//ref")
+            if ref.get("type") == "cve"
+        ]
+        nvt = result.find("nvt")
+        findings.append(
+            {
+                "host": host,
+                "port": port,
+                "protocol": "tcp",
+                "service": port_text.split("/")[-1],
+                "product": "",
+                "version": "",
+                "cpe": "",
+                "cve_id": refs[0] if refs else "",
+                "cvss": float(result.findtext("severity") or 0),
+                "severity": _severity(result.findtext("severity") or "info"),
+                "title": (nvt.findtext("name") if nvt is not None else None)
+                or "OpenVAS finding",
+                "description": result.findtext("description") or "",
+                "evidence": result.findtext("threat") or "",
+            }
+        )
+    return "OpenVAS import", findings

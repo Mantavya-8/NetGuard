@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>NetGuard Scanner</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}"
+    />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="{{ url_for('index') }}">NETGUARD</a
+      ><a href="{{ url_for('dashboard') }}">Dashboard</a
+      ><a href="{{ url_for('scan') }}">New scan</a>
+    </nav>
+    <main class="hero">
+      <section>
+        <p class="eyebrow">NETWORK SECURITY TOOLKIT</p>
+        <h1>Know what is<br /><span>exposed.</span></h1>
+        <p class="lead">
+          Discover open services and surface common vulnerabilities across
+          systems you own or are authorized to test.
+        </p>
+        <a class="button" href="{{ url_for('scan') }}">Start a scan →</a>
+      </section>
+      <aside class="terminal">
+        <div><i></i><i></i><i></i><b> live scan preview</b></div>
+        <code
+          >$ netguard --target 192.168.1.10<br /><em>✓</em> host discovered<br /><em
+            >✓</em
+          >
+          service fingerprinting complete<br /><em>!</em> 2 findings require
+          review<br /><strong>scan complete</strong></code
+        >
+      </aside>
+    </main>
+    <section class="recent">
+      <h2>Recent scans</h2>
+      {% if scans %}
+      <div class="cards">
+        {% for scan in scans %}<a
+          class="card"
+          href="{{ url_for('results', scan_id=scan.id) }}"
+          ><b>{{ scan.target }}</b
+          ><span>{{ scan.status }} · {{ scan.finding_count }} findings</span></a
+        >{% endfor %}
+      </div>
+      {% else %}
+      <p class="muted">No scans yet. Start your first authorized scan.</p>
+      {% endif %}
+    </section>
+  </body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Results · NetGuard</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/app.css') }}"
+    />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('scan') }}">New scan</a>
+      <a href="{{ url_for('logout') }}">Log out</a>
+    </nav>
+
+    <main class="page" data-scan-id="{{ scan.id }}">
+      <div class="heading">
+        <div>
+          <p class="eyebrow">SCAN #{{ scan.id }}</p>
+          <h1>{{ scan.target }}</h1>
+          <p class="muted">
+            Status:
+            <span class="status {{ scan.status }}">{{ scan.status }}</span>
+          </p>
+        </div>
+        <a
+          class="button secondary"
+          href="{{ url_for('report', scan_id=scan.id) }}"
+        >
+          Download PDF
+        </a>
+      </div>
+
+      {% if scan.error %}
+      <div class="alert">{{ scan.error }}</div>
+      {% endif %}
+
+      <div id="scan-results">
+        {% if scan.status in ['queued', 'running'] %}
+        <div class="loading">
+          <span></span>
+          <h2>Scan in progress</h2>
+          <div class="progress progress-large">
+            <span
+              id="scan-progress"
+              style="width: {{ scan.progress or 0 }}%"
+            ></span>
+          </div>
+          <p>
+            <strong id="scan-progress-value">{{ scan.progress or 0 }}%</strong>
+            ·
+            <span id="scan-progress-message"
+              >{{ scan.progress_message or 'Preparing scan' }}</span
+            >
+          </p>
+        </div>
+        {% else %}
+        <div class="results-note">
+          <b>How to read these results</b>
+          <span
+            ><strong>Confirmed</strong> means Nmap reported direct vulnerability
+            evidence.</span
+          >
+          <span
+            ><strong>Possible</strong> means a CPE matched an NVD record and
+            must be verified.</span
+          >
+          <span
+            ><strong>Informational</strong> means an exposed service was
+            detected, not that it is vulnerable.</span
+          >
+        </div>
+
+        <div class="table-wrap">
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Host</th>
+                <th>Risk</th>
+                <th>Port</th>
+                <th>Service</th>
+                <th>CVE / CVSS</th>
+                <th>Finding and evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for finding in scan.findings %}
+              <tr>
+                <td>{{ finding.host or scan.target }}</td>
+                <td>
+                  <span class="severity {{ finding.severity }}"
+                    >{{ finding.severity }}</span
+                  >
+                  <small
+                    class="confidence {{ finding.confidence or 'informational' }}"
+                  >
+                    {{ finding.confidence or 'informational' }}
+                  </small>
+                </td>
+                <td>{{ finding.port }}/{{ finding.protocol }}</td>
+                <td>
+                  {{ finding.service }} {% if finding.version %}
+                  <small class="block">{{ finding.version }}</small>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if finding.cve_id %}
+                  <a
+                    href="https://nvd.nist.gov/vuln/detail/{{ finding.cve_id }}"
+                    target="_blank"
+                    rel="noreferrer"
+                    >{{ finding.cve_id }}</a
+                  >
+                  {% else %}—{% endif %} {% if finding.cvss %}
+                  <small class="block">CVSS {{ finding.cvss }}</small>
+                  {% endif %}
+                </td>
+                <td class="finding-cell">
+                  <b>{{ finding.title }}</b>
+                  <small class="block">{{ finding.description }}</small>
+                  {% if finding.impact %}
+                  <div class="impact">
+                    <strong>Potential impact:</strong> {{ finding.impact }}
+                  </div>
+                  {% endif %} {% if finding.recommendation %}
+                  <div class="recommendation">
+                    <strong>Recommended action:</strong> {{
+                    finding.recommendation }}
+                  </div>
+                  {% endif %} {% if finding.evidence %}
+                  <details>
+                    <summary>Show technical evidence</summary>
+                    <code>{{ finding.evidence }}</code>
+                  </details>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="6" class="muted">
+                  No open services or findings were detected.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </main>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>
