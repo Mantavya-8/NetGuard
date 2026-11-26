@@ -32,6 +32,17 @@ nav a {
   color: var(--muted);
   text-decoration: none;
 }
+nav button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.logout-form { margin: 0; }
+.workspace-nav { flex-wrap: wrap; height: auto; min-height: 72px; padding-top: 12px; padding-bottom: 12px; gap: 14px 18px; }
+.workspace-nav .logout-form { margin-left: auto; }
 nav a.active,
 nav a:hover {
   color: var(--ink);
@@ -205,6 +216,15 @@ h1 {
   background: #ffe8e5;
   border-color: #efb2ac;
 }
+.hidden { display: none !important; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 20px; margin: 24px 0; }
+.toolbar, .form-grid { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; }
+.toolbar label, .form-grid label { display: grid; gap: 6px; font-weight: 700; color: var(--ink); }
+.toolbar input, .form-grid input, .form-grid select, .form-grid textarea, .toolbar select { border: 1px solid #bdcbd0; border-radius: 4px; padding: 10px; font: inherit; min-width: 180px; }
+.form-grid textarea { min-height: 80px; }
+.button.compact { padding: 7px 10px; font-size: 12px; margin: 0 4px 4px 0; }
+.workspace .table-wrap { margin-top: 24px; }
+.workspace table select { padding: 7px; border: 1px solid #bdcbd0; border-radius: 4px; font: inherit; }
 .heading {
   display: flex;
   justify-content: space-between;
@@ -669,6 +689,9 @@ details code {
   flex-wrap: wrap;
 }
 @media (max-width: 850px) {
+  .workspace-nav { align-items: flex-start; }
+  .workspace-nav .brand { width: 100%; }
+  .workspace-nav .logout-form { margin-left: 0; }
   .auth-shell,
   .single-auth {
     grid-template-columns: 1fr;

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="csrf-token" content="{{ csrf_token() }}" />
+    <title>{{ view_label }} · NetGuard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  </head>
+  <body data-console="{{ view }}" data-role="{{ user.role }}">
+    <nav class="workspace-nav">
+      <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('scan') }}">New scan</a>
+      {% for key, definition in workspace_views.items() if user.role in definition.roles %}
+      <a class="{% if key == view %}active{% endif %}" href="{{ url_for('workspace', view=key) }}">{{ definition.label }}</a>
+      {% endfor %}
+      {% if user.role == 'administrator' %}<a href="{{ url_for('scopes') }}">Scopes</a><a href="{{ url_for('users') }}">Users</a>{% endif %}
+      <form method="post" action="{{ url_for('logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ user.username }})</button></form>
+    </nav>
+    <main class="page workspace" data-view="{{ view }}">
+      <div class="heading">
+        <div><p class="eyebrow">NETGUARD 2.1 WORKSPACE</p><h1>{{ view_label }}</h1><p class="muted">Role-aware operational controls for authorized assessment data.</p></div>
+        {% if view in ['assets', 'vulnerabilities', 'risk', 'remediation'] %}<button class="button secondary" type="button" data-action="refresh">Refresh</button>{% endif %}
+      </div>
+      <div class="alert hidden" data-error role="alert"></div>
+      <div class="notice hidden" data-loading>Loading workspace data…</div>
+
+      {% if view == 'assets' %}
+      <section class="panel"><form class="toolbar" data-action="asset-search"><label for="asset-search">Search assets</label><input id="asset-search" name="search" placeholder="Hostname, IP, or display name" /><button class="button" type="submit">Search</button></form></section>
+      <section class="panel hidden" data-asset-editor><form class="form-grid" data-action="asset-update"><input type="hidden" name="asset_id" /><label>Display name<input name="display_name" maxlength="160" /></label><label>Owner<input name="owner" maxlength="160" /></label><label>Department<input name="department" maxlength="160" /></label><label>Criticality<input name="criticality" type="number" min="1" max="5" /></label><label>Risk level<select name="risk_level"><option>unknown</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select></label><label>Tags<input name="tags" placeholder="web, production" /></label><button class="button" type="submit">Save asset</button><button class="button secondary" type="button" data-action="close-asset-editor">Cancel</button></form></section>
+      <section class="table-wrap"><table><thead><tr><th>Asset</th><th>Address</th><th>Risk</th><th>Criticality</th><th>Services</th><th>Last seen</th><th>Manage</th></tr></thead><tbody data-table="assets"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'vulnerabilities' %}
+      <section class="panel"><form class="toolbar" data-action="vulnerability-filter"><label for="vulnerability-status">Status</label><select id="vulnerability-status" name="status"><option value="">All statuses</option><option>open</option><option>in_progress</option><option>pending_verification</option><option>fixed</option><option>risk_accepted</option><option>false_positive</option><option>reopened</option></select><button class="button" type="submit">Filter</button></form></section>
+      <section class="table-wrap"><table><thead><tr><th>Finding</th><th>CVE</th><th>Status</th><th>Updated</th><th>Lifecycle</th><th>Remediation</th></tr></thead><tbody data-table="vulnerabilities"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'queue' %}
+      <section class="table-wrap"><table><thead><tr><th>Scan</th><th>Target</th><th>State</th><th>Attempts</th><th>Progress</th><th>Actions</th></tr></thead><tbody data-table="queue"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'schedules' %}
+      <section class="panel"><form class="form-grid" data-action="schedule-create"><label>Name<input name="name" required placeholder="Weekly lab scan" /></label><label>Target<input name="target" required placeholder="192.168.56.101" /></label><label>Mode<select name="mode"><option>quick</option><option>deep</option></select></label><label>Frequency<select name="frequency"><option>daily</option><option>weekly</option><option>monthly</option><option>once</option></select></label><button class="button" type="submit">Create schedule</button></form></section>
+      <section class="table-wrap"><table><thead><tr><th>Name</th><th>Target</th><th>Frequency</th><th>Next run</th><th>Enabled</th></tr></thead><tbody data-table="schedules"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'comparison' %}
+      <section class="panel"><form class="form-grid" data-action="comparison"><label>Baseline scan ID<input name="first_id" type="number" min="1" required /></label><label>Current scan ID<input name="second_id" type="number" min="1" required /></label><button class="button" type="submit">Compare scans</button></form></section><section class="panel" data-comparison-result><p class="muted">Choose two scans to see new, existing, and no-longer-observed findings.</p></section>
+      {% elif view == 'risk' %}
+      <section class="table-wrap"><table><thead><tr><th>Finding</th><th>CVE</th><th>Score</th><th>Severity</th><th>Factors</th><th>Created</th></tr></thead><tbody data-table="risk"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'notifications' %}
+      <section class="table-wrap"><table><thead><tr><th>Type</th><th>Title</th><th>Message</th><th>Created</th><th>Read</th></tr></thead><tbody data-table="notifications"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'audit' %}
+      <section class="table-wrap"><table><thead><tr><th>Time</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Details</th></tr></thead><tbody data-table="audit"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></section>
+      {% elif view == 'remediation' %}
+      <section class="stats" data-remediation-metrics><div><small>TOTAL TASKS</small><b>—</b></div><div><small>COMPLETED</small><b>—</b></div><div><small>OVERDUE</small><b>—</b></div></section>
+      <section class="panel"><form class="form-grid" data-action="remediation-create"><label>Finding record ID<input name="finding_record_id" type="number" min="1" required /></label><label>Assignee user ID<input name="assignee_id" type="number" min="1" /></label><label>Due date<input name="due_at" type="datetime-local" /></label><label>Notes<textarea name="notes" maxlength="4000"></textarea></label><button class="button" type="submit">Create task</button></form></section>
+      <section class="table-wrap"><table><thead><tr><th>Finding</th><th>Status</th><th>Due</th><th>Assignee</th><th>Notes</th><th>Update</th></tr></thead><tbody data-table="remediation"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
+      {% endif %}
+    </main>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

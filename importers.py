@@ -1,7 +1,19 @@
 from __future__ import annotations
 
 from pathlib import Path
-from xml.etree import ElementTree
+from defusedxml import ElementTree
+
+
+def validate_xml_bytes(data: bytes) -> None:
+    if not data or len(data) > 5 * 1024 * 1024:
+        raise ValueError("XML report is empty or too large")
+    upper = data[: min(len(data), 1024 * 1024)].upper()
+    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper or b"SYSTEM" in upper:
+        raise ValueError("XML entities and external document definitions are not allowed")
+    try:
+        ElementTree.fromstring(data)
+    except Exception as error:
+        raise ValueError("Uploaded report is not well-formed XML") from error
 
 
 def _severity(value: str) -> str:

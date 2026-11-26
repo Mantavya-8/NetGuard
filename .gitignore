@@ -1,22 +1,46 @@
-__pycache__/
-*.py[cod]
-
-# Local secrets and environment files
+# Local configuration and credentials
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
 
-# Local database and generated reports
+# Runtime data and databases
 instance/*.db
 instance/*.sqlite
 instance/*.sqlite3
-reports/*
+instance/secret.key
+instance/backups/
+instance/backup-restore-verification/
+reports/
+logs/
+*.log
 
-# Uploaded scan artifacts
-uploaded-report.xml
+# Python tooling and environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Editor and OS files
-.vscode/
+# Editor and operating-system files
+.vscode/settings.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local archives and generated exports
+*.zip
+*.tar.gz
+*.csv
+*.jsonl

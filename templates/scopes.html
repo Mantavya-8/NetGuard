@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Authorized scopes · NetGuard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+  </head>
+  <body>
+    <nav>
+      <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="active" href="{{ url_for('scopes') }}">Authorized scopes</a>
+      <form method="post" action="{{ url_for('logout') }}" class="logout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit">Log out</button>
+      </form>
+    </nav>
+    <main class="page">
+      <p class="eyebrow">ADMINISTRATOR CONTROL</p>
+      <h1>Authorized scopes</h1>
+      {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+      <form method="post" class="scan-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <label for="kind">Scope type</label>
+        <select id="kind" name="kind"><option value="ip">IP address</option><option value="cidr">CIDR range</option><option value="domain">Domain</option><option value="subdomain">Subdomain domain</option></select>
+        <label for="value">Approved value</label>
+        <input id="value" name="value" required placeholder="192.168.56.101 or example.test" />
+        <label><input type="checkbox" name="include_subdomains" /> Include subdomains</label>
+        <label><input type="checkbox" name="allow_private" /> Explicitly allow private/lab addresses</label>
+        <label for="exclusion">Optional exclusion</label>
+        <input id="exclusion" name="exclusion" placeholder="192.168.56.102" />
+        <label for="approved_ports">Approved ports (comma-separated)</label>
+        <input id="approved_ports" name="approved_ports" placeholder="80,443" />
+        <label for="expires_at">Expires at (ISO 8601)</label>
+        <input id="expires_at" name="expires_at" placeholder="2027-01-01T00:00:00+00:00" />
+        <label for="max_targets">Target count limit</label>
+        <input id="max_targets" name="max_targets" type="number" min="1" value="1" />
+        <label for="notes">Authorization notes</label>
+        <textarea id="notes" name="notes"></textarea>
+        <button class="button" type="submit">Add scope</button>
+      </form>
+      <div class="table-wrap">
+        <table><thead><tr><th>Type</th><th>Value</th><th>Expiry</th><th>Private/lab</th><th>Approved ports</th><th>Notes</th></tr></thead>
+          <tbody>{% for scope in scopes %}<tr><td>{{ scope.kind }}</td><td>{{ scope.value }}</td><td>{{ scope.expires_at or 'No expiry' }}</td><td>{{ 'Yes' if scope.allow_private else 'No' }}</td><td>{{ scope.approved_ports or 'Profile ports' }}</td><td>{{ scope.notes }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No authorized scopes.</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

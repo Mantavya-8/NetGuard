@@ -67,7 +67,6 @@ def write_report(scan: dict, reports_dir: Path) -> Path:
             0.8 * inch,
             0.9 * inch,
             1.0 * inch,
-            0.7 * inch,
             4.95 * inch,
         ],
     )

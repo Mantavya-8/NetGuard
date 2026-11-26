@@ -1,0 +1,16 @@
+erDiagram
+  USERS ||--o{ SCANS : owns
+  USERS ||--o{ AUTHORIZED_SCOPES : creates
+  SCANS ||--|| SCAN_JOBS : queues
+  SCANS ||--o{ FINDINGS : records
+  SCANS ||--o{ ASSET_SERVICES : observes
+  ASSETS ||--o{ ASSET_SERVICES : exposes
+  FINDING_RECORDS ||--o{ FINDING_OBSERVATIONS : tracks
+  SCANS ||--o{ FINDING_OBSERVATIONS : contains
+  FINDING_RECORDS ||--o{ RISK_ASSESSMENTS : scores
+  FINDING_RECORDS ||--o{ REMEDIATION_TASKS : resolves
+  USERS ||--o{ REMEDIATION_TASKS : assigns
+  USERS ||--o{ AUDIT_EVENTS : performs
+  USERS ||--o{ NOTIFICATIONS : receives
+  USERS ||--o{ SCHEDULES : owns
+  SCHEDULES ||--o{ SCHEDULE_EXECUTIONS : runs

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from vulnerability import severity_from_cvss
+import database
 
 
 def _score(vulnerability: dict) -> float | None:
@@ -20,6 +22,10 @@ def match_cpe(cpe: str) -> tuple[str | None, float | None]:
     """Return a possible match; a CPE match alone does not prove exploitability."""
     if not cpe:
         return None, None
+    with database.get_connection() as connection:
+        cached = connection.execute("SELECT cve_id, cvss FROM cpe_intelligence_cache WHERE cpe = ?", (cpe,)).fetchone()
+        if cached:
+            return cached["cve_id"], cached["cvss"]
     headers = {"User-Agent": "NetGuard/1.0"}
     if api_key := os.environ.get("NVD_API_KEY"):
         headers["apiKey"] = api_key
@@ -37,7 +43,10 @@ def match_cpe(cpe: str) -> tuple[str | None, float | None]:
     if not ranked:
         return None, None
     cve = ranked[0].get("cve", {}).get("id")
-    return cve, _score(ranked[0])
+    score = _score(ranked[0])
+    with database.get_connection() as connection:
+        connection.execute("INSERT OR REPLACE INTO cpe_intelligence_cache (cpe, cve_id, cvss, fetched_at) VALUES (?, ?, ?, ?)", (cpe, cve, score, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+    return cve, score
 
 
 def enrich_findings(findings: list[dict[str, object]]) -> list[dict[str, object]]:

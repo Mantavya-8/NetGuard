@@ -10,11 +10,15 @@
     />
   </head>
   <body>
-    <nav>
+    <nav class="workspace-nav">
       <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
       <a class="active" href="{{ url_for('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('scan') }}">New scan</a>
-      <a href="{{ url_for('logout') }}">Log out ({{ username }})</a>
+      {% for key, definition in workspace_views.items() if user.role in definition.roles %}
+      <a href="{{ url_for('workspace', view=key) }}">{{ definition.label }}</a>
+      {% endfor %}
+      {% if user.role == 'administrator' %}<a href="{{ url_for('scopes') }}">Scopes</a><a href="{{ url_for('users') }}">Users</a>{% endif %}
+      <form method="post" action="{{ url_for('logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ username }})</button></form>
     </nav>
     <main class="page">
       <div class="heading">
@@ -34,6 +38,9 @@
         <div><small>TOTAL SCANS</small><b>{{ totals.scans }}</b></div>
         <div><small>CVEs IDENTIFIED</small><b>{{ risk.cves }}</b></div>
         <div><small>AFFECTED HOSTS</small><b>{{ risk.hosts }}</b></div>
+        <div><small>ASSETS</small><b>{{ metrics.assets }}</b></div>
+        <div><small>OPEN VULNERABILITIES</small><b>{{ metrics.open_vulnerabilities }}</b></div>
+        <div><small>HIGH-RISK ASSETS</small><b>{{ metrics.high_risk_assets }}</b></div>
       </div>
 
       <section class="risk-grid">
@@ -56,6 +63,7 @@
           action="{{ url_for('import_report') }}"
           enctype="multipart/form-data"
         >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
           <input type="file" name="report" accept=".xml" required />
           <button class="button secondary" type="submit">Import XML</button>
         </form>
@@ -65,6 +73,7 @@
         <h2>Recent scans</h2>
         <span>{{ totals.completed }} completed</span>
       </div>
+      {% if error %}<div class="alert">{{ error }}</div>{% endif %}
       <div class="table-wrap">
         <table>
           <thead>

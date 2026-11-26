@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import threading
+import time
+import uuid
+
+from database import (
+    claim_next_job,
+    finish_job,
+    get_scan,
+    heartbeat_job,
+    log_job,
+    requeue_job,
+    recover_stale_jobs,
+    request_job_cancel,
+    sync_scan_inventory,
+)
+from scanner import execute_scan
+
+
+class ScanWorker:
+    """Small, single-instance-friendly persistent worker for Windows deployments."""
+
+    def __init__(self, *, poll_seconds: float = 1.0, stale_after_seconds: int = 180) -> None:
+        self.worker_id = f"netguard-{uuid.uuid4()}"
+        self.poll_seconds = poll_seconds
+        self.stale_after_seconds = stale_after_seconds
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        recover_stale_jobs(self.stale_after_seconds)
+        self._stop.clear()
+        self._thread = threading.Thread(target=self.run, name="netguard-scan-worker", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 10.0) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=timeout)
+
+    def run(self) -> None:
+        while not self._stop.is_set():
+            job = claim_next_job(self.worker_id)
+            if not job:
+                self._stop.wait(self.poll_seconds)
+                continue
+            self._run_job(job)
+
+    def _run_job(self, job: dict[str, object]) -> None:
+        job_id = int(job["id"])
+        scan_id = int(job["scan_id"])
+        log_job(job_id, f"Worker {self.worker_id} claimed scan {scan_id}")
+        result: dict[str, object] = {}
+
+        def run_scan() -> None:
+            try:
+                scan = get_scan(scan_id)
+                if not scan:
+                    result["error"] = "Scan record no longer exists"
+                    return
+                execute_scan(scan_id, str(scan["target"]), str(scan["mode"]), job_id=job_id)
+            except Exception as error:  # keep the worker alive if a scanner adapter fails unexpectedly
+                result["error"] = str(error)
+                log_job(job_id, str(error), "error")
+
+        task = threading.Thread(target=run_scan, name=f"netguard-job-{job_id}", daemon=True)
+        task.start()
+        timeout = max(1, int(job.get("timeout_seconds") or 900))
+        started = time.monotonic()
+        while task.is_alive() and not self._stop.is_set():
+            heartbeat_job(job_id)
+            task.join(timeout=1.0)
+            if time.monotonic() - started >= timeout:
+                result["error"] = f"Scan exceeded {timeout} second timeout"
+                log_job(job_id, str(result["error"]), "error")
+                break
+        if task.is_alive():
+            # Scanner subprocesses have their own bounded timeouts. Marking the
+            # job failed prevents indefinite queue blocking; the daemon task is
+            # allowed to finish without keeping the process alive on Windows.
+            error = str(result.get("error", "Worker stopped"))
+            request_job_cancel(scan_id)
+            if not requeue_job(job_id, error):
+                finish_job(job_id, "failed", error)
+            return
+        scan = get_scan(scan_id)
+        if result.get("error"):
+            error = str(result["error"])
+            if not requeue_job(job_id, error):
+                finish_job(job_id, "failed", error)
+        elif scan and scan.get("status") == "cancelled":
+            finish_job(job_id, "cancelled")
+        elif scan and scan.get("status") == "completed":
+            sync_scan_inventory(scan_id)
+            finish_job(job_id, "completed")
+        else:
+            error = str(scan.get("error") if scan else "Scan failed")
+            if not requeue_job(job_id, error):
+                finish_job(job_id, "failed", error)

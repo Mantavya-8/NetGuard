@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import ipaddress
+import os
 import shutil
+import signal
 import socket
 import subprocess
+import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from database import add_finding, update_scan
+from database import add_finding, get_scope, is_job_cancel_requested, update_scan
+from scope import authorize_target
 from vulnerability import parse_nmap_xml, parse_socket_finding
 from cve_matcher import enrich_findings
 
@@ -30,6 +35,50 @@ COMMON_PORTS = {
     5900: "vnc",
     8080: "http-proxy",
 }
+
+
+class ScanCancelled(RuntimeError):
+    """Raised when a queued scan requests cancellation during a subprocess."""
+
+
+def _terminate_process(process: subprocess.Popen[str]) -> None:
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            process.send_signal(signal.CTRL_BREAK_EVENT)
+            process.wait(timeout=1)
+            return
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    try:
+        process.terminate()
+        process.wait(timeout=1)
+    except (OSError, subprocess.TimeoutExpired):
+        try:
+            process.kill()
+        except OSError:
+            pass
+
+
+def _run_command(command: list[str], timeout: float, job_id: int | None = None) -> subprocess.CompletedProcess[str]:
+    creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.name == "nt" else 0
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=creationflags)
+    started = time.monotonic()
+    try:
+        while process.poll() is None:
+            if job_id is not None and is_job_cancel_requested(job_id):
+                _terminate_process(process)
+                raise ScanCancelled("Scan cancelled")
+            if time.monotonic() - started >= timeout:
+                _terminate_process(process)
+                raise subprocess.TimeoutExpired(command, timeout)
+            time.sleep(0.2)
+        stdout, stderr = process.communicate()
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+    finally:
+        if process.poll() is None:
+            _terminate_process(process)
 
 
 def validate_target(target: str) -> str:
@@ -58,19 +107,17 @@ def nmap_path() -> str | None:
     return next((str(path) for path in candidates if path.exists()), None)
 
 
-def run_nmap(target: str, deep: bool = True) -> list[dict[str, object]]:
+def run_nmap(target: str, deep: bool = True, approved_ports: list[int] | None = None, job_id: int | None = None) -> list[dict[str, object]]:
     executable = nmap_path()
     if not executable:
         return []
     # -Pn is important for lab VMs such as Metasploitable: they may expose TCP
     # services while dropping ICMP/host-discovery probes.
-    service_scan = subprocess.run(
-        [executable, "-Pn", "-sV", "-T4", "-oX", "-", target],
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    command = [executable, "-Pn", "-sV", "-T4"]
+    if approved_ports:
+        command.extend(["-p", ",".join(str(port) for port in approved_ports)])
+    command.extend(["-oX", "-", target])
+    service_scan = _run_command(command, 120, job_id)
     if service_scan.returncode not in (0, 1):
         raise RuntimeError(service_scan.stderr.strip() or "Nmap service scan failed.")
 
@@ -82,7 +129,7 @@ def run_nmap(target: str, deep: bool = True) -> list[dict[str, object]]:
     # Vulnerability scripts can hang on intentionally vulnerable lab services.
     # Run them only on known open ports and keep service results if they time out.
     try:
-        vulnerability_scan = subprocess.run(
+        vulnerability_scan = _run_command(
             [
                 executable,
                 "-Pn",
@@ -99,11 +146,7 @@ def run_nmap(target: str, deep: bool = True) -> list[dict[str, object]]:
                 "-oX",
                 "-",
                 target,
-            ],
-            capture_output=True,
-            text=True,
-            timeout=150,
-            check=False,
+            ], 150, job_id
         )
         if vulnerability_scan.returncode in (0, 1):
             services.extend(
@@ -114,17 +157,11 @@ def run_nmap(target: str, deep: bool = True) -> list[dict[str, object]]:
     return services
 
 
-def discover_hosts(network: str) -> list[str]:
+def discover_hosts(network: str, job_id: int | None = None) -> list[str]:
     executable = nmap_path()
     if not executable:
         return []
-    completed = subprocess.run(
-        [executable, "-sn", "-oX", "-", network],
-        capture_output=True,
-        text=True,
-        timeout=180,
-        check=False,
-    )
+    completed = _run_command([executable, "-sn", "-oX", "-", network], 180, job_id)
     if completed.returncode not in (0, 1):
         raise RuntimeError(completed.stderr.strip() or "Host discovery failed.")
     from xml.etree import ElementTree
@@ -139,9 +176,13 @@ def discover_hosts(network: str) -> list[str]:
     ]
 
 
-def run_socket_fallback(target: str) -> list[dict[str, object]]:
+def run_socket_fallback(target: str, approved_ports: list[int] | None = None, job_id: int | None = None) -> list[dict[str, object]]:
     findings = []
-    for port, service in COMMON_PORTS.items():
+    ports = approved_ports or list(COMMON_PORTS)
+    for port in ports:
+        service = COMMON_PORTS.get(port, "unknown")
+        if job_id is not None and is_job_cancel_requested(job_id):
+            raise ScanCancelled("Scan cancelled")
         try:
             with socket.create_connection((target, port), timeout=0.6) as connection:
                 connection.settimeout(0.3)
@@ -155,7 +196,7 @@ def run_socket_fallback(target: str) -> list[dict[str, object]]:
     return findings
 
 
-def execute_scan(scan_id: int, raw_target: str, mode: str = "quick") -> None:
+def execute_scan(scan_id: int, raw_target: str, mode: str = "quick", job_id: int | None = None) -> None:
     target = validate_target(raw_target)
     now = lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
     deep = mode == "deep"
@@ -168,28 +209,55 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick") -> None:
         started_at=now(),
     )
     try:
+        # Milestone 1 re-check: the target must still be covered immediately
+        # before work starts. Persistent job recovery belongs to Milestone 2.
+        from database import get_connection
+        with get_connection() as connection:
+            scan = connection.execute("SELECT scope_id FROM scans WHERE id = ?", (scan_id,)).fetchone()
+            scope = connection.execute("SELECT * FROM authorized_scopes WHERE id = ?", (scan[0],)).fetchone() if scan and scan[0] else None
+        if scope is None:
+            raise ValueError("Scan has no valid authorized scope")
+        authorize_target(target, [dict(scope)])
+        scope_data = dict(scope)
+        approved_ports = [int(port) for port in json.loads(scope_data.get("approved_ports") or "[]")]
+        if any(port not in COMMON_PORTS and not 1 <= port <= 65535 for port in approved_ports):
+            raise ValueError("Scope contains an invalid approved port")
         try:
             network = ipaddress.ip_network(target, strict=False)
             if network.num_addresses > 1:
                 update_scan(
                     scan_id, progress=15, progress_message="Discovering active hosts"
                 )
-                targets = discover_hosts(target)
+                targets = discover_hosts(target, job_id)
             else:
                 targets = [target]
         except ValueError:
             # Hostnames are valid scan targets but are not valid ip_network values.
             targets = [target]
+        max_targets = int(scope_data.get("max_targets") or 1)
+        if len(targets) > max_targets:
+            raise ValueError("Resolved target count exceeds the authorized scope limit")
         findings: list[dict[str, object]] = []
         total_targets = max(len(targets), 1)
         for index, host in enumerate(targets, start=1):
+            if job_id is not None and is_job_cancel_requested(job_id):
+                update_scan(scan_id, status="cancelled", progress_message="Scan cancelled")
+                return
             progress = 20 + int((index - 1) / total_targets * 65)
             update_scan(
                 scan_id,
                 progress=progress,
                 progress_message=f"Scanning {host} ({index}/{total_targets})",
             )
-            findings.extend(run_nmap(host, deep=deep) or run_socket_fallback(host))
+            if job_id is None:
+                # Preserve the small adapter signature used by integrations
+                # and tests that call execute_scan directly.
+                nmap_findings = run_nmap(host, deep=deep, approved_ports=approved_ports)
+            else:
+                nmap_findings = run_nmap(host, deep=deep, approved_ports=approved_ports, job_id=job_id)
+            findings.extend(nmap_findings or run_socket_fallback(host, approved_ports, job_id))
+        if approved_ports:
+            findings = [finding for finding in findings if not finding.get("port") or int(finding["port"]) in approved_ports]
         update_scan(scan_id, progress=90, progress_message="Matching findings with NVD")
         findings = enrich_findings(findings)
         for finding in findings:
@@ -201,6 +269,8 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick") -> None:
             progress_message="Scan completed",
             completed_at=now(),
         )
+    except ScanCancelled:
+        update_scan(scan_id, status="cancelled", progress=100, progress_message="Scan cancelled", completed_at=now())
     except Exception as error:
         update_scan(
             scan_id,

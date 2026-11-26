@@ -1,0 +1,12 @@
+flowchart LR
+  Browser[Role-aware browser UI] --> Flask[Flask routes and JSON APIs]
+  Flask --> Security[CSRF, session, RBAC, object authorization]
+  Flask --> SQLite[(SQLite database)]
+  Flask --> Queue[Persistent scan queue]
+  Queue --> Worker[Single bounded Windows worker]
+  Worker --> Scope[Scope and port revalidation]
+  Worker --> Nmap[Nmap process group]
+  Worker --> Inventory[Assets, evidence, findings, risk]
+  Scheduler[Single scheduler] --> Queue
+  Flask --> Reports[PDF / CSV / JSON exports]
+  Flask --> Audit[Audit and notifications]

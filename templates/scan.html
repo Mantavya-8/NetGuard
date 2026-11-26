@@ -14,7 +14,7 @@
       <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
       <a href="{{ url_for('dashboard') }}">Dashboard</a>
       <a class="active" href="{{ url_for('scan') }}">New scan</a>
-      <a href="{{ url_for('logout') }}">Log out</a>
+      <form method="post" action="{{ url_for('logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out</button></form>
     </nav>
     <main class="page">
       <p class="eyebrow">AUTHORIZED TESTING ONLY</p>
@@ -27,6 +27,7 @@
       <div class="alert">{{ error }}</div>
       {% endif %}
       <form method="post" class="scan-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <label for="target">Target host or network</label>
         <input
           id="target"

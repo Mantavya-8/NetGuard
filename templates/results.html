@@ -14,7 +14,7 @@
       <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
       <a href="{{ url_for('dashboard') }}">Dashboard</a>
       <a href="{{ url_for('scan') }}">New scan</a>
-      <a href="{{ url_for('logout') }}">Log out</a>
+      <form method="post" action="{{ url_for('logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out</button></form>
     </nav>
 
     <main class="page" data-scan-id="{{ scan.id }}">
@@ -33,6 +33,8 @@
         >
           Download PDF
         </a>
+        <a class="button secondary" href="{{ url_for('scan_csv_export', scan_id=scan.id) }}">Download CSV</a>
+        <a class="button secondary" href="{{ url_for('scan_json_export', scan_id=scan.id) }}">Download JSON</a>
       </div>
 
       {% if scan.error %}
