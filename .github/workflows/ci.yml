@@ -25,4 +25,13 @@ jobs:
       - name: Compile source
         run: python -m compileall -q .
       - name: Run tests
-        run: python -m pytest -q
+        shell: pwsh
+        run: |
+          python -m pytest -q | Tee-Object -FilePath pytest-results.txt
+          $testExitCode = $LASTEXITCODE
+          "### Pytest on Python ${{ matrix.python-version }}" >> $env:GITHUB_STEP_SUMMARY
+          '' >> $env:GITHUB_STEP_SUMMARY
+          ' ```text'.TrimStart() >> $env:GITHUB_STEP_SUMMARY
+          Get-Content pytest-results.txt >> $env:GITHUB_STEP_SUMMARY
+          ' ```'.TrimStart() >> $env:GITHUB_STEP_SUMMARY
+          exit $testExitCode
