@@ -1,99 +1,66 @@
-# NetGuard 2.1
+# NetGuard
 
-NetGuard is a lightweight Flask/SQLite network vulnerability management platform for authorized lab and enterprise assessments. It combines Nmap service detection, a durable single-worker scan queue, asset inventory, vulnerability lifecycle tracking, explainable risk scoring, safe HTTP/TLS assessment, scheduling, audit history, notifications, remediation/SLA tracking, and PDF/CSV/JSON exports.
+NetGuard is a Windows-first vulnerability management workspace for authorized assessments. It turns service inventory and scan evidence into prioritized findings, remediation tasks, and reports.
 
-NetGuard 2.1 is an additive hardening and portfolio-readiness release. Existing scans, users, findings, imports, reports, and SQLite records remain readable. The custom NetGuard Risk Score is a prioritization aid, not an official severity standard.
+[![NetGuard CI](https://github.com/Mantavya-8/NetGuard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mantavya-8/NetGuard/actions/workflows/ci.yml)
 
-## Features
+[Download v2.1.0](https://github.com/Mantavya-8/NetGuard/releases/tag/v2.1.0) · [Sample report](examples/sample_vulnerability_report.json) · [Windows setup](docs/INSTALLATION_WINDOWS.md)
 
-- Role-based Administrator, Security Analyst, and Viewer access.
-- Explicit authorized scopes with expiry, exclusions, private/lab opt-in, approved ports, and target limits.
-- Persistent queue with progress, cancellation, bounded retries, stale-job recovery, and Windows process-group termination.
-- Role-aware workspace at `/workspace/assets`, `/workspace/vulnerabilities`, `/workspace/queue`, `/workspace/schedules`, `/workspace/comparison`, `/workspace/risk`, `/workspace/notifications`, `/workspace/audit`, and `/workspace/remediation`.
-- Stable asset identities, evidence, finding fingerprints, status transitions, scan comparison, risk intelligence, audit events, notifications, remediation tasks, and SLA metrics.
-- PDF, CSV, and JSON scan exports with access checks and formula-injection protection.
-- Windows Waitress startup, backup script, CI workflow, Mermaid architecture/database diagrams, and sanitized sample report.
+## Demo
 
-## Technology stack
+![NetGuard demo showing the dashboard, asset inventory, findings, and remediation workspace](docs/screenshots/demo.gif)
 
-Python 3.12–3.15, Flask, SQLite, Nmap, ReportLab, defusedxml, vanilla HTML/CSS/JavaScript, Waitress, and Pytest. The default deployment uses one bounded worker for a small Windows laptop and does not require a separate message broker or database server.
+This 12-second walkthrough uses screenshots of the application populated with fictional data.
+
+## What I built
+
+- A Flask and SQLite workspace that connects asset inventory, findings, risk scoring, remediation, and audit history.
+- Role-based access and authorized scope checks, plus a persistent job queue with progress, cancellation, retry, and recovery.
+- PDF, CSV, and JSON reporting for sharing assessment evidence and tracking follow-up.
+
+## Screenshots
+
+| Dashboard | Finding lifecycle |
+| --- | --- |
+| [![Summary dashboard](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Finding lifecycle workspace](docs/screenshots/vulnerabilities-workspace.png)](docs/screenshots/vulnerabilities-workspace.png) |
+| Review the overall assessment posture. | Review evidence and track each finding’s status. |
+
+[Asset inventory](docs/screenshots/assets-workspace.png) · [Risk scoring](docs/screenshots/risk-workspace.png) · [Remediation and SLAs](docs/screenshots/remediation-workspace.png) · [More screenshots](docs/screenshots)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Browser --> Flask[Flask UI and APIs]
-  Flask --> Security[CSRF, sessions, RBAC, scope checks]
-  Flask --> SQLite[(SQLite)]
-  Flask --> Queue[Persistent queue]
-  Queue --> Worker[Single bounded worker]
-  Worker --> Nmap[Nmap process group]
-  Worker --> Records[Assets, findings, risk, reports]
+  UI["Browser workspace"] --> App["Flask application"]
+  App --> Controls["Authentication, RBAC, CSRF, scope"]
+  Controls --> Queue["Persistent job queue"]
+  Queue <--> DB[("SQLite")]
+  Worker["Single background worker"] --> Queue
+  Worker --> Engine["Nmap and HTTP/TLS checks"]
+  Worker --> DB
+  Controls --> DB
+  DB --> Reports["Finding views and PDF / CSV / JSON exports"]
 ```
 
-The source Mermaid diagrams are [architecture.mmd](docs/architecture.mmd) and [database-erd.mmd](docs/database-erd.mmd).
+[Architecture notes](docs/ARCHITECTURE.md) · [Database schema](docs/DATABASE_SCHEMA.md)
 
-## Windows setup
+## Security testing results
 
-1. Open PowerShell in the project directory.
-2. Install dependencies: `python -m pip install -r requirements.txt`.
-3. Copy `.env.example` to `.env`; set a random `NETGUARD_SECRET_KEY` with at least 32 characters for production.
-4. Ensure the bundled or PATH `nmap.exe` is available.
-5. Run `./start_netguard.ps1` or `python run_server.py`.
-6. Open `http://127.0.0.1:5000/setup`, create the first administrator, then create an authorized scope at `/scopes` before scanning.
+The v2.1.0 release report records **36 passing tests**, a successful clean Windows installation, and a dependency audit with zero known vulnerabilities at the time of the release check. A browser smoke test recorded HTTP 403 for an analyst attempting to open the administrator audit view. CI runs on Windows with Python 3.12 and 3.13. The suite uses temporary databases and mocked operations and omits live scans.
 
-For an existing database upgrade, stop the application, create a backup with `./backup_db.ps1`, then run the explicit historical inventory migration only when required:
+[Release test report](docs/TEST_REPORT.md) · [Security controls](docs/SECURITY_CONTROLS.md) · [v2.1.0 CI run](https://github.com/Mantavya-8/NetGuard/actions/runs/45820122897)
 
 ```powershell
-python migrate_inventory.py
-```
-
-## Testing
-
-```powershell
-python -m compileall -q .
+python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-The test suite uses mocked local fixtures and does not perform external network scans. The verified release result is recorded in [FINAL_AUDIT_REPORT.md](docs/FINAL_AUDIT_REPORT.md) and [PERFORMANCE_REPORT.md](docs/PERFORMANCE_REPORT.md).
+## Known limitations
 
-## Documentation
+- The default deployment uses one local worker and one scheduler. Login throttling is process-local.
+- Version-based vulnerability matches require analyst confirmation.
+- Optional NVD, EPSS, and KEV data may be unavailable offline. TLS results depend on the local trust store and runtime.
 
-- [Windows installation](docs/INSTALLATION_WINDOWS.md)
-- [User guide](docs/USER_GUIDE.md)
-- [API documentation](docs/API_DOCUMENTATION.md)
-- [Architecture](docs/ARCHITECTURE.md) and [architecture diagram](docs/architecture.mmd)
-- [Database schema](docs/DATABASE_SCHEMA.md) and [database ERD](docs/database-erd.mmd)
-- [Security controls](docs/SECURITY_CONTROLS.md), [security policy](SECURITY.md), and [known limitations](docs/KNOWN_LIMITATIONS.md)
-- [Final audit](docs/FINAL_AUDIT_REPORT.md), [performance report](docs/PERFORMANCE_REPORT.md), and [release checklist](docs/RELEASE_CHECKLIST.md)
-- [Sanitized sample report](examples/sample_vulnerability_report.json)
-- [MIT License](LICENSE)
-- [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
+[Full limitations](docs/KNOWN_LIMITATIONS.md) · [User guide](docs/USER_GUIDE.md) · [Security policy](SECURITY.md)
 
-The public release archive is named `NetGuard-v2.1.0-GitHub.zip`.
-
-## Screenshots
-
-![NetGuard dashboard](docs/screenshots/dashboard.png)
-
-![NetGuard asset workspace](docs/screenshots/assets-workspace.png)
-
-![NetGuard vulnerability lifecycle](docs/screenshots/vulnerabilities-workspace.png)
-
-![NetGuard scan queue](docs/screenshots/scan-queue-workspace.png)
-
-![NetGuard risk scoring](docs/screenshots/risk-workspace.png)
-
-![NetGuard scan comparison](docs/screenshots/comparison-workspace.png)
-
-![NetGuard remediation and SLA tracking](docs/screenshots/remediation-workspace.png)
-
-![NetGuard schedules](docs/screenshots/schedules-workspace.png)
-
-![NetGuard notifications](docs/screenshots/notifications-workspace.png)
-
-![NetGuard audit log](docs/screenshots/audit-workspace.png)
-
-These screenshots use fictional TEST-NET documentation-space data and a disposable `demo_admin` account. They contain no deployment accounts, private paths, credentials, or real scan targets.
-
-Only scan systems that you own or have explicit permission to assess. NetGuard is not a security certification and does not replace authorization, change control, or a professional penetration test.
+Only scan systems you own or have explicit authorization to assess.
