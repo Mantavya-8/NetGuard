@@ -1,6 +1,6 @@
 # Database schema
 
-Schema versions are additive and recorded in `schema_version`. Legacy tables remain readable.
+Schema migrations live in the [migrations directory](../migrations). NetGuard applies pending versions in order within a SQLite transaction and records successful versions in `schema_migrations`. Older releases prefilled `schema_version`. On the first upgrade, NetGuard replays the additive migrations and preserves the old version table and application data.
 
 Core tables: `users`, `roles`, `authorized_scopes`, `scans`, `findings`, `scan_jobs`, and `scan_job_logs`.
 
