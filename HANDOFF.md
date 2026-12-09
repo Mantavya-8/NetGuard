@@ -21,13 +21,15 @@
 
 - Session 2.3. Added the risk posture score and trend, KPI deltas, severity and observation charts, top assets, prioritized findings, remediation progress, scan queue, and recent activity. The dashboard and `/api/dashboard` scope data to the signed-in user.
 
+- Session 2.4 results UI. Added a severity bar, filter chips, sortable result columns, and confidence tooltips that support keyboard focus.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 2.4 can improve the completed scan results page. Scope assignment from Session 1.1 remains pending.
+Scope assignment from Session 1.1 and the live scanning flow in Session 2.4 remain pending. Session 2.5 can add a finding drawer and remediation workflow.
 
 ## Verification
 

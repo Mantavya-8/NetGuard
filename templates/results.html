@@ -3,6 +3,7 @@
 {% block title %}Results · NetGuard{% endblock %}
 
 {% block page_name %}Scan results{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='js/results.js') }}" defer></script>{% endblock %}
 
 {% block workspace_content %}
 <main class="page" data-scan-id="{{ scan.id }}">
@@ -49,47 +50,65 @@
       </p>
     </div>
     {% else %}
-    <div class="results-note">
-      <b>How to read these results</b>
-      <span
-        ><strong>Confirmed</strong> means Nmap reported direct vulnerability
-        evidence.</span
-      >
-      <span
-        ><strong>Possible</strong> means a CPE matched an NVD record and
-        must be verified.</span
-      >
-      <span
-        ><strong>Informational</strong> means an exposed service was
-        detected, not that it is vulnerable.</span
-      >
-    </div>
+    {% set severity_levels = ('critical', 'high', 'medium', 'low', 'info') %}
+    {% set confidence_help = {
+      'confirmed': 'Direct evidence was recorded by the assessment source.',
+      'high': 'The assessment source reported strong evidence.',
+      'possible': 'The assessment identified a possible match that needs verification.',
+      'medium': 'The assessment reported moderate confidence.',
+      'low': 'The assessment reported weak or incomplete evidence.',
+      'informational': 'A service or observation was recorded without a vulnerability claim.',
+    } %}
+    {% if scan.findings %}
+    <section class="dashboard-card results-summary" aria-labelledby="finding-summary">
+      <div class="panel-heading"><h2 id="finding-summary">Findings</h2><span data-visible-findings role="status">{{ scan.findings | length }} shown</span></div>
+      <div class="results-severity-bar" aria-hidden="true">
+        {% for level in severity_levels %}
+        {% set count = scan.findings | selectattr('severity', 'equalto', level) | list | length %}
+        {% if count %}<span class="{{ level }}" style="flex-grow: {{ count }}"></span>{% endif %}
+        {% endfor %}
+      </div>
+      <div class="results-filter" role="group" aria-label="Filter by severity" data-results-filter hidden>
+        <button type="button" class="badge" data-filter="all" aria-pressed="true">All {{ scan.findings | length }}</button>
+        {% for level in severity_levels %}
+        {% set count = scan.findings | selectattr('severity', 'equalto', level) | list | length %}
+        <button type="button" class="badge severity {{ level }}" data-filter="{{ level }}" aria-pressed="false">{{ level | title }} {{ count }}</button>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
 
     <div class="table-wrap">
-      <table class="results-table">
+      <table class="results-table" data-results-table>
         <thead>
           <tr>
-            <th>Host</th>
-            <th>Risk</th>
-            <th>Port</th>
-            <th>Service</th>
-            <th>CVE / CVSS</th>
-            <th>Finding and evidence</th>
+            <th scope="col" data-sort-column="host">Host</th>
+            <th scope="col" data-sort-column="severity">Risk</th>
+            <th scope="col" data-sort-column="port">Port</th>
+            <th scope="col" data-sort-column="service">Service</th>
+            <th scope="col" data-sort-column="score">CVE / CVSS</th>
+            <th scope="col" data-sort-column="title">Finding and evidence</th>
           </tr>
         </thead>
         <tbody>
           {% for finding in scan.findings %}
-          <tr>
+          <tr data-finding
+              data-host="{{ finding.host or scan.target }}"
+              data-severity="{{ finding.severity }}"
+              data-port="{{ finding.port if finding.port is not none else '' }}"
+              data-service="{{ finding.service or '' }}"
+              data-score="{{ finding.cvss if finding.cvss is not none else '' }}"
+              data-title="{{ finding.title }}">
             <td>{{ finding.host or scan.target }}</td>
             <td>
               <span class="badge severity {{ finding.severity }}"
                 >{{ finding.severity }}</span
               >
-              <small
-                class="confidence {{ finding.confidence or 'informational' }}"
-              >
-                {{ finding.confidence or 'informational' }}
-              </small>
+              {% set confidence = finding.confidence or 'informational' %}
+              <span class="confidence {{ confidence }}" tabindex="0" aria-describedby="confidence-{{ loop.index }}">
+                {{ confidence }}
+                <span class="confidence-tip" id="confidence-{{ loop.index }}" role="tooltip">{{ confidence_help.get(confidence, 'Confidence was reported by the assessment source.') }}</span>
+              </span>
             </td>
             <td>{{ finding.port }}/{{ finding.protocol }}</td>
             <td>
@@ -105,7 +124,7 @@
                 rel="noreferrer"
                 >{{ finding.cve_id }}</a
               >
-              {% else %}—{% endif %} {% if finding.cvss %}
+              {% else %}—{% endif %} {% if finding.cvss is not none %}
               <small class="block">CVSS {{ finding.cvss }}</small>
               {% endif %}
             </td>
@@ -136,6 +155,7 @@
             </td>
           </tr>
           {% endfor %}
+          <tr data-empty-filter hidden><td colspan="6" class="empty-state">No findings match this severity.</td></tr>
         </tbody>
       </table>
     </div>

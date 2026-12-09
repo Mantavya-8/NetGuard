@@ -1321,3 +1321,76 @@ dialog::backdrop {
   background: var(--danger-surface);
   border-color: var(--danger-line);
 }
+
+.results-summary {
+  margin: 20px 0 14px;
+}
+.results-severity-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.results-severity-bar span { background: var(--severity-color, var(--info)); }
+.results-severity-bar .critical { --severity-color: var(--critical); }
+.results-severity-bar .high { --severity-color: var(--high); }
+.results-severity-bar .medium { --severity-color: var(--medium); }
+.results-severity-bar .low { --severity-color: var(--low); }
+.results-filter:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.results-filter button {
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 600 12px Inter, sans-serif;
+  cursor: pointer;
+}
+.results-filter button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-surface);
+}
+.sort-control {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.sort-control:hover { color: var(--accent); }
+[aria-sort="ascending"] > .sort-control::after { content: " ↑"; }
+[aria-sort="descending"] > .sort-control::after { content: " ↓"; }
+.confidence {
+  position: relative;
+  width: fit-content;
+}
+.confidence-tip {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 1;
+  width: 205px;
+  visibility: hidden;
+  padding: 8px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: var(--shadow);
+}
+.confidence:hover .confidence-tip,
+.confidence:focus .confidence-tip {
+  visibility: visible;
+}
