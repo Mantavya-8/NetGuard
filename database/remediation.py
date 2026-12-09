@@ -46,5 +46,5 @@ def remediation_metrics(owner_id: int | None = None) -> dict[str, Any]:
     with get_connection() as connection:
         filter_sql = "" if owner_id is None else " AND EXISTS (SELECT 1 FROM finding_observations fo JOIN scans s ON s.id = fo.scan_id WHERE fo.finding_record_id = remediation_tasks.finding_record_id AND s.owner_id = ?)"
         params: tuple[Any, ...] = (_now(),) if owner_id is None else (_now(), owner_id)
-        total, completed, overdue = connection.execute("SELECT COUNT(*), SUM(status = 'completed'), SUM(status != 'completed' AND due_at IS NOT NULL AND due_at < ? ) FROM remediation_tasks WHERE 1=1" + filter_sql, params).fetchone()
+        total, completed, overdue = connection.execute("SELECT COUNT(*), SUM(status = 'completed'), SUM(status IN ('open', 'in_progress') AND datetime(due_at) < datetime(?)) FROM remediation_tasks WHERE 1=1" + filter_sql, params).fetchone()
         return {"total": int(total or 0), "completed": int(completed or 0), "overdue": int(overdue or 0), "completion_rate": round((completed or 0) / total * 100, 2) if total else 0.0}

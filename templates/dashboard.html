@@ -1,42 +1,146 @@
 {% extends 'app_shell.html' %}
 
 {% block title %}Dashboard · NetGuard{% endblock %}
-
 {% block page_name %}Dashboard{% endblock %}
+{% block head %}
+  <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}
 
 {% block workspace_content %}
-<main class="page">
-  <div class="heading">
-    <div>
-      <p class="eyebrow">SECURITY OVERVIEW</p>
-      <h1>Risk dashboard</h1>
-      <p class="muted">
-        Track exposure, findings, and scan activity in one place.
-      </p>
-    </div>
+<main class="page dashboard" data-dashboard='{{ summary | tojson }}'>
+  <div class="heading dashboard-heading">
+    <h1>Risk dashboard</h1>
     {% if user.role != "viewer" and not config.DEMO_MODE %}
-    <a class="button" href="{{ url_for('scans.scan') }}"
-      >New scan <span>+</span></a
-    >
+    <a class="button" href="{{ url_for('scans.scan') }}">New scan</a>
     {% endif %}
   </div>
 
-  <div class="stats">
-    <div><small>TOTAL SCANS</small><b>{{ totals.scans }}</b></div>
-    <div><small>CVEs IDENTIFIED</small><b>{{ risk.cves }}</b></div>
-    <div><small>AFFECTED HOSTS</small><b>{{ risk.hosts }}</b></div>
-    <div><small>ASSETS</small><b>{{ metrics.assets }}</b></div>
-    <div><small>OPEN VULNERABILITIES</small><b>{{ metrics.open_vulnerabilities }}</b></div>
-    <div><small>HIGH-RISK ASSETS</small><b>{{ metrics.high_risk_assets }}</b></div>
+  <section class="posture-grid">
+    <article class="dashboard-card posture-card">
+      <div class="panel-heading">
+        <h2>Risk posture</h2>
+        <span>Last 30 days</span>
+      </div>
+      {% if summary.score is not none %}
+      <div class="posture-value">
+        <div><strong>{{ '%.1f' | format(summary.score) }}</strong><span> / 100</span></div>
+        <div class="grade grade-{{ posture_grade | lower }}" aria-label="Grade {{ posture_grade }}">{{ posture_grade }}</div>
+      </div>
+      <meter min="0" max="100" value="{{ summary.score }}" aria-label="Average risk score">{{ summary.score }} / 100</meter>
+      {% if summary.score_delta is not none %}
+      <p class="trend-note {% if summary.score_delta > 0 %}trend-up{% endif %}">
+        {% if summary.score_delta > 0 %}↑{% elif summary.score_delta < 0 %}↓{% else %}→{% endif %}
+        {% if summary.score_delta == 0 %}No change{% else %}{{ '%+.1f' | format(summary.score_delta) }} points{% endif %}
+        vs. the prior 30 days
+      </p>
+      {% endif %}
+      <p class="muted posture-caption">Average of each finding’s latest assessment in the period.</p>
+      {% else %}
+      <p class="empty-state">No risk assessments in the last 30 days.</p>
+      {% endif %}
+    </article>
+    <div class="kpi-grid">
+      {% for item in summary.kpis %}
+      <article class="dashboard-card kpi">
+        <h2>{{ item.label }}</h2>
+        <strong>{{ item.value }}</strong>
+        {% if item.delta is defined %}
+        <span>{{ '%+d' | format(item.delta) }} vs. prior 30 days</span>
+        {% elif item.new is defined %}
+        <span>{{ item.new }} first seen in the last 30 days</span>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="dashboard-charts">
+    <section class="dashboard-card">
+      <div class="panel-heading"><h2>Finding observations</h2><span>Last 8 weeks</span></div>
+      {% if summary.trend | sum(attribute='total') %}
+      <div class="canvas-frame"><canvas data-chart="trend" role="img"
+           aria-label="Weekly finding observations: {% for week in summary.trend %}{{ week.date }}: {{ week.total }}{% if not loop.last %}, {% endif %}{% endfor %}"></canvas></div>
+      {% else %}
+      <p class="empty-state">No findings in the last 8 weeks.</p>
+      {% endif %}
+    </section>
+    <section class="dashboard-card severity-panel">
+      <div class="panel-heading"><h2>Finding severity</h2><span>All observations</span></div>
+      {% if summary.severity %}
+      <div class="severity-layout">
+        <div class="canvas-frame donut-frame"><canvas data-chart="severity" aria-hidden="true"></canvas></div>
+        <ul class="severity-legend">
+          {% for level in ('critical', 'high', 'medium', 'low', 'info') %}
+          <li class="{{ level }}"><span>{{ level | title }}</span><strong>{{ summary.severity.get(level, 0) }}</strong></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
+      <p class="empty-state">No finding observations.</p>
+      {% endif %}
+    </section>
   </div>
 
-  <section class="risk-grid">
-    {% for level in ['critical', 'high', 'medium', 'low', 'info'] %}
-    <div class="risk-card {{ level }}">
-      <span>{{ level }}</span><b>{{ risk.severity.get(level, 0) }}</b>
-    </div>
-    {% endfor %}
-  </section>
+  <div class="dashboard-charts">
+    <section class="dashboard-card">
+      <div class="panel-heading"><h2>Highest-risk assets</h2><span>Last 30 days</span></div>
+      {% if summary.assets %}
+      <div class="canvas-frame assets-chart"><canvas data-chart="assets" role="img"
+           aria-label="Risk scores: {% for asset in summary.assets %}{{ asset.name }}: {{ asset.score }}{% if not loop.last %}, {% endif %}{% endfor %}"></canvas></div>
+      {% else %}
+      <p class="empty-state">No recently scored assets.</p>
+      {% endif %}
+    </section>
+    <section class="dashboard-card">
+      <div class="panel-heading"><h2>Fix these first</h2><a href="{{ url_for('main.workspace', view='vulnerabilities') }}">All findings</a></div>
+      {% if summary.priorities %}
+      <ol class="priorities">
+        {% for finding in summary.priorities %}
+        <li>
+          <div>
+            {% if finding.scan_id %}
+            <a href="{{ url_for('scans.results', scan_id=finding.scan_id) }}">{{ finding.title }}</a>
+            {% else %}<strong>{{ finding.title }}</strong>{% endif %}
+            <div class="finding-factors">
+              {% if finding.cve_id %}<span class="badge">{{ finding.cve_id }}</span>{% endif %}
+              {% if finding.cvss is not none %}<span class="badge">CVSS {{ finding.cvss }}</span>{% endif %}
+              {% if finding.epss is not none %}<span class="badge">EPSS {{ finding.epss }}%</span>{% endif %}
+              {% if finding.kev %}<span class="badge severity critical">KEV</span>{% endif %}
+            </div>
+          </div>
+          <span class="badge severity {{ finding.severity }}">{{ '%.1f' | format(finding.score) }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="empty-state">No open findings with a risk score.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="dashboard-operations">
+    <section class="dashboard-card">
+      <div class="panel-heading"><h2>Remediation</h2></div>
+      <p>{{ summary.remediation.completed }} of {{ summary.remediation.total }} tasks completed</p>
+      <progress max="100" value="{{ summary.remediation.completion_rate }}" aria-label="Remediation completion"></progress>
+      <p class="muted">{{ summary.remediation.overdue }} past due</p>
+    </section>
+    <section class="dashboard-card">
+      <div class="panel-heading"><h2>Scan queue</h2></div>
+      <dl class="queue-states">{% for state, count in summary.queue.items() %}<div><dt>{{ state | title }}</dt><dd>{{ count }}</dd></div>{% endfor %}</dl>
+    </section>
+    <section class="dashboard-card">
+      <div class="panel-heading"><h2>Recent activity</h2></div>
+      {% if summary.activity %}
+      <ul class="activity-list">{% for event in summary.activity %}
+        <li><strong>{{ event.action | replace('_', ' ') | capitalize }}</strong><time>{{ event.created_at[:16] }}</time></li>
+      {% endfor %}</ul>
+      {% else %}
+      <p class="empty-state">No recent activity.</p>
+      {% endif %}
+    </section>
+  </div>
 
   {% if user.role != "viewer" and not config.DEMO_MODE %}
   <div class="import-box">
@@ -61,7 +165,7 @@
 
   <div class="section-heading" id="recent-scans">
     <h2>Recent scans</h2>
-    <span>{{ totals.completed }} completed</span>
+    <span>{{ summary.queue.completed }} completed</span>
   </div>
   {% if error %}<div class="alert">{{ error }}</div>{% endif %}
   <div class="table-wrap">
@@ -95,7 +199,7 @@
             <small>{{ scan.progress or 0 }}%</small>
           </td>
           <td>{{ scan.finding_count }}</td>
-          <td>{{ scan.created_at }}</td>
+          <td>{{ scan.created_at[:10] }}</td>
         </tr>
         {% else %}
         <tr>

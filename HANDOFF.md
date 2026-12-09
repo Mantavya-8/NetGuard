@@ -19,18 +19,20 @@
 
 - Session 2.2. Added the responsive role-aware shell, breadcrumbs, unread notifications, user menu, and a keyboard-accessible command palette that searches pages and assets. Verified desktop and mobile layouts in Chrome.
 
+- Session 2.3. Added the risk posture score and trend, KPI deltas, severity and observation charts, top assets, prioritized findings, remediation progress, scan queue, and recent activity. The dashboard and `/api/dashboard` scope data to the signed-in user.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 2.3 can redesign the dashboard and add owner-filtered chart data. Scope assignment from Session 1.1 remains pending.
+Session 2.4 can improve the completed scan results page. Scope assignment from Session 1.1 remains pending.
 
 ## Verification
 
 Run `python -m compileall -q .`, `python -m pytest -q`, and `node --check static/js/app.js` from the repository root.
 
-The Session 1.4 mypy run is pending because the PyPI wheel download has stalled.
+The Session 1.4 mypy check remains unverified. PyPI interrupted both the Windows wheel and pure-Python wheel downloads.
 
 The demo passed the Flask integration checks and Compose configuration validation. Docker Desktop timed out starting its Linux engine, so a container build and launch remain unverified.

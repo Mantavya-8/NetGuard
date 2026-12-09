@@ -7,11 +7,10 @@ from flask import (
     jsonify,
     redirect,
     render_template,
-    session,
     url_for,
 )
 
-from database import dashboard_stats, dashboard_metrics, list_scans as db_list_scans
+from database.dashboard import dashboard_snapshot, recent_scans
 
 from ..security import current_user, login_required
 
@@ -33,25 +32,36 @@ def healthz():
 @login_required
 def dashboard():
     user = current_user()
-    scans = db_list_scans(50, None if user["role"] == "administrator" else user["id"])
     owner_id = None if user["role"] == "administrator" else user["id"]
-    risk = dashboard_stats(owner_id)
-    metrics = dashboard_metrics(owner_id)
-    totals = {
-        "scans": len(scans),
-        "findings": sum(s["finding_count"] for s in scans),
-        "completed": sum(s["status"] == "completed" for s in scans),
-    }
+    summary = dashboard_snapshot(owner_id)
+    score = summary["score"]
     return render_template(
         "dashboard.html",
-        scans=scans,
-        totals=totals,
-        risk=risk,
-        metrics=metrics,
-        username=session.get("username"),
+        scans=recent_scans(owner_id),
+        summary=summary,
+        posture_grade=None if score is None else _posture_grade(score),
         user=user,
-        workspace_views=WORKSPACE_VIEWS,
     )
+
+
+@blueprint.get("/api/dashboard")
+@login_required
+def dashboard_api():
+    user = current_user()
+    owner_id = None if user["role"] == "administrator" else user["id"]
+    return jsonify(dashboard_snapshot(owner_id))
+
+
+def _posture_grade(score: float) -> str:
+    if score < 20:
+        return "A"
+    if score < 40:
+        return "B"
+    if score < 60:
+        return "C"
+    if score < 80:
+        return "D"
+    return "F"
 
 
 WORKSPACE_VIEWS = {
