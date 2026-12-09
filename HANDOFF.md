@@ -13,16 +13,20 @@
 
 - Session 1.4. Split the API into assets, findings, remediation, schedules, and admin blueprints and moved SQLite operations into domain repositories under `database/`. All 14 API and admin HTTP rules retain their paths and methods.
 
+- Session 1.5 demo. Added a local read-only app with three fictional accounts and 36 assessments over roughly 60 days, plus a Compose file that binds to loopback.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 1.5 can provide a standalone demo backed by synthetic data. Scope assignment from Session 1.1 remains pending.
+Session 2.1 can build the design system over the seeded demo. Scope assignment from Session 1.1 remains pending.
 
 ## Verification
 
 Run `python -m compileall -q .`, `python -m pytest -q`, and `node --check static/js/app.js` from the repository root.
 
 The Session 1.4 mypy run is pending because the PyPI wheel download has stalled.
+
+The demo passed the Flask integration checks and Compose configuration validation. Docker Desktop timed out starting its Linux engine, so a container build and launch remain unverified.

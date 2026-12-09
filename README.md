@@ -6,6 +6,18 @@ NetGuard is a Windows-first vulnerability management workspace for authorized as
 
 [Download v2.1.0](https://github.com/Mantavya-8/NetGuard/releases/tag/v2.1.0) · [Sample report](examples/sample_vulnerability_report.json) · [Windows setup](docs/INSTALLATION_WINDOWS.md)
 
+## Local demo
+
+Run `docker compose up --build` from the repository root, then open [the NetGuard demo](http://127.0.0.1:5050). Sign in with one of these fictional accounts using the password `NetGuard-demo-only`.
+
+| Username | View |
+| --- | --- |
+| `demo-viewer` | Dashboard, assets, findings, risk, and remediation |
+| `demo-analyst` | Analyst navigation |
+| `demo-admin` | Administrator navigation and all synthetic records |
+
+The demo uses a separate SQLite database with 36 fictional assessments across nine TEST-NET hosts. Assessment and administrative changes are disabled in demo mode. You can also run `python demo_app.py` after installing the dependencies to start the same demo without Docker.
+
 ## Demo
 
 ![NetGuard demo showing the dashboard, asset inventory, findings, and remediation workspace](docs/screenshots/demo.gif)

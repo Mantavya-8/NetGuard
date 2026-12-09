@@ -1,0 +1,10 @@
+services:
+  demo:
+    build: .
+    ports:
+      - "127.0.0.1:5050:5050"
+    volumes:
+      - demo-data:/app/instance
+
+volumes:
+  demo-data:

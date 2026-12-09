@@ -34,6 +34,9 @@
         {% endif %} {% if error %}
         <div class="alert">{{ error }}</div>
         {% endif %}
+        {% if config.DEMO_MODE %}
+        <p class="notice">Read-only demo with fictional data. Sign in as <strong>demo-viewer</strong> with <strong>NetGuard-demo-only</strong>.</p>
+        {% endif %}
         <form method="post" class="auth-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
           <label for="username">Username</label>
