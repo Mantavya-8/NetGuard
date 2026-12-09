@@ -3,14 +3,10 @@ from __future__ import annotations
 import hmac
 import secrets
 import time
-from collections import defaultdict, deque
 from functools import wraps
 from urllib.parse import urlsplit
 
 from flask import abort, current_app, redirect, request, session, url_for
-
-
-_login_failures: dict[str, deque[float]] = defaultdict(deque)
 
 
 MIN_PASSWORD_LENGTH = 12
@@ -40,10 +36,10 @@ def validate_csrf() -> None:
 
 def safe_next_url(value: str | None) -> str:
     if not value:
-        return url_for("dashboard")
+        return url_for("main.dashboard")
     parsed = urlsplit(value)
     if parsed.scheme or parsed.netloc or not value.startswith("/") or value.startswith("//"):
-        return url_for("dashboard")
+        return url_for("main.dashboard")
     return value
 
 
@@ -55,7 +51,7 @@ def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not session.get("user_id"):
-            return redirect(url_for("login", next=request.full_path))
+            return redirect(url_for("auth.login", next=request.full_path))
         return view(*args, **kwargs)
 
     return wrapped
@@ -69,7 +65,7 @@ def role_required(*roles: str):
         def wrapped(*args, **kwargs):
             user = current_user()
             if not user:
-                return redirect(url_for("login", next=request.full_path))
+                return redirect(url_for("auth.login", next=request.full_path))
             if user.get("role") not in allowed:
                 abort(403)
             return view(*args, **kwargs)
@@ -88,7 +84,7 @@ def can_access_scan(scan: dict, user: dict | None = None) -> bool:
 
 def login_is_limited(key: str) -> bool:
     now = time.monotonic()
-    failures = _login_failures[key]
+    failures = current_app.extensions["login_failures"][key]
     window = current_app.config["LOGIN_WINDOW_SECONDS"]
     while failures and failures[0] <= now - window:
         failures.popleft()
@@ -96,8 +92,8 @@ def login_is_limited(key: str) -> bool:
 
 
 def record_login_failure(key: str) -> None:
-    _login_failures[key].append(time.monotonic())
+    current_app.extensions["login_failures"][key].append(time.monotonic())
 
 
 def clear_login_failures(key: str) -> None:
-    _login_failures.pop(key, None)
+    current_app.extensions["login_failures"].pop(key, None)

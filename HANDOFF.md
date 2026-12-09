@@ -9,13 +9,15 @@
 
 - Session 1.2 on `phase1-foundation`. Added ten ordered migrations, transactional rollback, and an explicit `python -m migrations` command. The Windows installation docs give the backup and upgrade order.
 
+- Session 1.3. Added `netguard.create_app()` and moved routes to blueprints. Verified the same 37 HTTP rules and methods against the previous commit. The factory creates per-app extensions and the existing launchers start background services.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 1.3 can now move Flask configuration and routes into an application factory and blueprints. Scope assignment from Session 1.1 remains pending.
+Session 1.4 can split the remaining API routes and the SQLite repository layer. Scope assignment from Session 1.1 remains pending.
 
 ## Verification
 

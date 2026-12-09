@@ -2,7 +2,7 @@
 
 NetGuard is a lightweight modular monolith:
 
-- Flask provides authenticated browser routes and JSON APIs.
+- `netguard.create_app()` configures Flask and registers the auth, main, scan, and API blueprints. `app.py` exposes the application for existing launch commands, and the launchers start the worker and scheduler.
 - SQLite stores legacy scans/findings plus additive assets, evidence, lifecycle, intelligence, risk, scheduling, audit, notification, and remediation records.
 - The persistent queue is claimed with SQLite `BEGIN IMMEDIATE`; one daemon worker is the default resource limit.
 - Nmap is invoked with argument lists and bounded timeouts. The scanner revalidates scope and approved ports immediately before execution.

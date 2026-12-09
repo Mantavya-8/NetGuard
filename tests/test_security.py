@@ -4,12 +4,13 @@ import io
 import json
 from pathlib import Path
 
-import app as app_module
 import database
 from scope import authorize_target, normalize_scope
 from scanner import validate_target
 
 from conftest import csrf, login
+from netguard import BASE_DIR
+from netguard.views import auth
 
 
 def test_csrf_is_required_and_login_renews_session(client):
@@ -165,7 +166,7 @@ def test_concurrent_safe_upload_lifecycle(client, login_as):
         token = csrf(client, "/dashboard")
         response = client.post("/import", data={"csrf_token": token, "report": (io.BytesIO(xml), "report.xml"), "target": "127.0.0.1"}, content_type="multipart/form-data")
         assert response.status_code == 302
-    assert not list(Path(app_module.BASE_DIR / "instance").glob("tmp*.xml"))
+    assert not list(Path(BASE_DIR / "instance").glob("tmp*.xml"))
 
 def test_security_headers_on_success_and_error(client):
     for path, status in (("/login", 200), ("/no-such-page", 404)):
@@ -193,7 +194,7 @@ def test_login_only_links_to_enabled_registration(client, monkeypatch):
 def test_account_creation_routes_share_password_minimum(client, login_as, monkeypatch):
     login_as()
     monkeypatch.setenv("NETGUARD_ALLOW_PUBLIC_REGISTRATION", "1")
-    monkeypatch.setattr(app_module, "user_count", lambda: 0)
+    monkeypatch.setattr(auth, "user_count", lambda: 0)
     for path, username in (("/setup", "new-admin"), ("/register", "new-viewer"), ("/users", "managed-user")):
         for password, status in (("a" * 11, 400), ("a" * 12, 302)):
             response = client.post(path, data={

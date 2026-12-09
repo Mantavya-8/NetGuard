@@ -9,14 +9,14 @@
   </head>
   <body data-console="{{ view }}" data-role="{{ user.role }}">
     <nav class="workspace-nav">
-      <a class="brand" href="{{ url_for('dashboard') }}">NETGUARD</a>
-      <a href="{{ url_for('dashboard') }}">Dashboard</a>
-      <a href="{{ url_for('scan') }}">New scan</a>
+      <a class="brand" href="{{ url_for('main.dashboard') }}">NETGUARD</a>
+      <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
+      <a href="{{ url_for('scans.scan') }}">New scan</a>
       {% for key, definition in workspace_views.items() if user.role in definition.roles %}
-      <a class="{% if key == view %}active{% endif %}" href="{{ url_for('workspace', view=key) }}">{{ definition.label }}</a>
+      <a class="{% if key == view %}active{% endif %}" href="{{ url_for('main.workspace', view=key) }}">{{ definition.label }}</a>
       {% endfor %}
-      {% if user.role == 'administrator' %}<a href="{{ url_for('scopes') }}">Scopes</a><a href="{{ url_for('users') }}">Users</a>{% endif %}
-      <form method="post" action="{{ url_for('logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ user.username }})</button></form>
+      {% if user.role == 'administrator' %}<a href="{{ url_for('api.scopes') }}">Scopes</a><a href="{{ url_for('auth.users') }}">Users</a>{% endif %}
+      <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ user.username }})</button></form>
     </nav>
     <main class="page workspace" data-view="{{ view }}">
       <div class="heading">

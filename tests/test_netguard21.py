@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 
-import app as app_module
 import database
 from assessment import _assert_safe_destination
 

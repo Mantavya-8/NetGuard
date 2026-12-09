@@ -28,8 +28,11 @@ class ScanWorker:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
+    def is_running(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
     def start(self) -> None:
-        if self._thread and self._thread.is_alive():
+        if self.is_running():
             return
         recover_stale_jobs(self.stale_after_seconds)
         self._stop.clear()
