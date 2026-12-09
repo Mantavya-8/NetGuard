@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+from flask import Blueprint, abort, jsonify, request
+
+from database.assets import list_assets, update_asset
+from database.audit import audit_event
+from database.scopes import list_scopes
+from assessment import assess_url
+
+from ..security import current_user, login_required, role_required
+
+
+blueprint = Blueprint("api_assets", __name__)
+
+
+@blueprint.get("/api/assets")
+@login_required
+def assets_api():
+    user = current_user()
+    owner_id = None if user["role"] == "administrator" else user["id"]
+    return jsonify(list_assets(request.args.get("limit", 100, type=int), request.args.get("search", ""), owner_id))
+
+
+@blueprint.post("/api/assets/<int:asset_id>")
+@role_required("administrator", "security_analyst")
+def asset_update_api(asset_id: int):
+    user = current_user()
+    visible_assets = {asset["id"] for asset in list_assets(500, "", None if user["role"] == "administrator" else user["id"])}
+    if asset_id not in visible_assets:
+        abort(404)
+    fields = {key: request.form[key] for key in ("display_name", "hostname", "domain_name", "mac_address", "os_name", "os_confidence", "owner", "department", "asset_group", "risk_level") if key in request.form}
+    for key in ("criticality", "internet_exposed"):
+        if key in request.form:
+            fields[key] = int(request.form[key])
+    if "tags" in request.form:
+        fields["tags"] = request.form["tags"]
+    try:
+        update_asset(asset_id, **fields)
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error)}), 400
+    audit_event(user["id"], "asset_updated", "asset", str(asset_id), "success")
+    return jsonify({"asset_id": asset_id, "status": "updated"})
+
+
+@blueprint.post("/api/assess-url")
+@role_required("administrator", "security_analyst")
+def assess_url_api():
+    user = current_user()
+    try:
+        url = request.form.get("url", "") or (request.get_json(silent=True) or {}).get("url", "")
+        result = assess_url(url, list_scopes(None if user["role"] == "administrator" else user["id"]))
+        audit_event(user["id"], "url_assessment", "url", url, "success")
+        return jsonify(result)
+    except (ValueError, OSError) as error:
+        audit_event(user["id"], "url_assessment", "url", request.form.get("url", ""), "denied", str(error))
+        return jsonify({"error": str(error)}), 400

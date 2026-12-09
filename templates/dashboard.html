@@ -17,7 +17,7 @@
       {% for key, definition in workspace_views.items() if user.role in definition.roles %}
       <a href="{{ url_for('main.workspace', view=key) }}">{{ definition.label }}</a>
       {% endfor %}
-      {% if user.role == 'administrator' %}<a href="{{ url_for('api.scopes') }}">Scopes</a><a href="{{ url_for('auth.users') }}">Users</a>{% endif %}
+      {% if user.role == 'administrator' %}<a href="{{ url_for('api_admin.scopes') }}">Scopes</a><a href="{{ url_for('auth.users') }}">Users</a>{% endif %}
       <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ username }})</button></form>
     </nav>
     <main class="page">

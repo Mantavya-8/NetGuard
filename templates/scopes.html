@@ -10,7 +10,7 @@
     <nav>
       <a class="brand" href="{{ url_for('main.dashboard') }}">NETGUARD</a>
       <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-      <a class="active" href="{{ url_for('api.scopes') }}">Authorized scopes</a>
+      <a class="active" href="{{ url_for('api_admin.scopes') }}">Authorized scopes</a>
       <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <button type="submit">Log out</button>

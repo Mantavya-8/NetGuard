@@ -12,7 +12,7 @@ from worker import ScanWorker
 
 from .config import Settings
 from .security import MIN_PASSWORD_LENGTH, csrf_token, current_user, validate_csrf
-from .views import api, auth, main, scans
+from .views import api_admin, api_assets, api_findings, api_remediation, api_schedules, auth, main, scans
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -47,8 +47,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.context_processor(security_context)
     app.register_error_handler(413, request_too_large)
     app.register_error_handler(500, internal_error)
-    for blueprint in (auth.blueprint, scans.blueprint, main.blueprint, api.blueprint):
-        app.register_blueprint(blueprint)
+    for routes in (auth, scans, main, api_assets, api_findings, api_remediation, api_schedules, api_admin):
+        app.register_blueprint(routes.blueprint)
     return app
 
 

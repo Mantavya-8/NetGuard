@@ -3,13 +3,18 @@ from __future__ import annotations
 import hmac
 import secrets
 import time
+from collections.abc import Callable
 from functools import wraps
+from typing import Any, ParamSpec, TypeVar, cast
 from urllib.parse import urlsplit
 
-from flask import abort, current_app, redirect, request, session, url_for
+from flask import Response, abort, current_app, redirect, request, session, url_for
 
 
 MIN_PASSWORD_LENGTH = 12
+
+ViewArgs = ParamSpec("ViewArgs")
+ViewResult = TypeVar("ViewResult")
 
 
 def validate_password(password: str) -> None:
@@ -43,13 +48,17 @@ def safe_next_url(value: str | None) -> str:
     return value
 
 
-def current_user() -> dict | None:
-    return current_app.extensions["get_user"](session.get("user_id")) if session.get("user_id") else None
+def current_user() -> dict[str, Any] | None:
+    user_id = session.get("user_id")
+    if not user_id:
+        return None
+    get_user = cast(Callable[[int], dict[str, Any] | None], current_app.extensions["get_user"])
+    return get_user(user_id)
 
 
-def login_required(view):
+def login_required(view: Callable[ViewArgs, ViewResult]) -> Callable[ViewArgs, ViewResult | Response]:
     @wraps(view)
-    def wrapped(*args, **kwargs):
+    def wrapped(*args: ViewArgs.args, **kwargs: ViewArgs.kwargs) -> ViewResult | Response:
         if not session.get("user_id"):
             return redirect(url_for("auth.login", next=request.full_path))
         return view(*args, **kwargs)
@@ -57,12 +66,14 @@ def login_required(view):
     return wrapped
 
 
-def role_required(*roles: str):
+def role_required(
+    *roles: str,
+) -> Callable[[Callable[ViewArgs, ViewResult]], Callable[ViewArgs, ViewResult | Response]]:
     allowed = set(roles)
 
-    def decorator(view):
+    def decorator(view: Callable[ViewArgs, ViewResult]) -> Callable[ViewArgs, ViewResult | Response]:
         @wraps(view)
-        def wrapped(*args, **kwargs):
+        def wrapped(*args: ViewArgs.args, **kwargs: ViewArgs.kwargs) -> ViewResult | Response:
             user = current_user()
             if not user:
                 return redirect(url_for("auth.login", next=request.full_path))
@@ -75,7 +86,7 @@ def role_required(*roles: str):
     return decorator
 
 
-def can_access_scan(scan: dict, user: dict | None = None) -> bool:
+def can_access_scan(scan: dict, user: dict[str, Any] | None = None) -> bool:
     user = user or current_user()
     if not user:
         return False

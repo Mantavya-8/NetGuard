@@ -11,14 +11,18 @@
 
 - Session 1.3. Added `netguard.create_app()` and moved routes to blueprints. Verified the same 37 HTTP rules and methods against the previous commit. The factory creates per-app extensions and the existing launchers start background services.
 
+- Session 1.4. Split the API into assets, findings, remediation, schedules, and admin blueprints and moved SQLite operations into domain repositories under `database/`. All 14 API and admin HTTP rules retain their paths and methods.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 1.4 can split the remaining API routes and the SQLite repository layer. Scope assignment from Session 1.1 remains pending.
+Session 1.5 can provide a standalone demo backed by synthetic data. Scope assignment from Session 1.1 remains pending.
 
 ## Verification
 
 Run `python -m compileall -q .`, `python -m pytest -q`, and `node --check static/js/app.js` from the repository root.
+
+The Session 1.4 mypy run is pending because the PyPI wheel download has stalled.
