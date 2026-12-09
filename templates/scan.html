@@ -1,14 +1,10 @@
-{% extends 'base.html' %}
+{% extends 'app_shell.html' %}
 
 {% block title %}New scan · NetGuard{% endblock %}
 
-{% block content %}
-<nav>
-  <a class="brand" href="{{ url_for('main.dashboard') }}">NETGUARD</a>
-  <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-  <a class="active" href="{{ url_for('scans.scan') }}">New scan</a>
-  <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out</button></form>
-</nav>
+{% block page_name %}New scan{% endblock %}
+
+{% block workspace_content %}
 <main class="page">
   <p class="eyebrow">AUTHORIZED TESTING ONLY</p>
   <h1>Start a network scan</h1>

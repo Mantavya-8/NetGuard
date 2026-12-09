@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block content %}
+{% set shell_user = user if user is defined else current_user %}
+{% set role = shell_user.role %}
+{% set can_scan = role in ('administrator', 'security_analyst') %}
+{% set can_admin = role == 'administrator' %}
+{% set workspace = 'main.workspace' %}
+{% set current_view = view | default('') %}
+{% set links = [
+  ('Overview', [
+    ('Dashboard', 'main.dashboard', ''),
+    ('Risk', workspace, 'risk'),
+  ]),
+  ('Scanning', [
+    ('New scan', 'scans.scan', ''),
+    ('Scan queue', workspace, 'queue'),
+    ('Schedules', workspace, 'schedules'),
+  ] if can_scan else []),
+  ('Findings', [
+    ('Vulnerabilities', workspace, 'vulnerabilities'),
+    ('Remediation', workspace, 'remediation'),
+  ]),
+  ('Assets', [('Asset inventory', workspace, 'assets')]),
+  ('Reports', [('Scan comparison', workspace, 'comparison')]),
+  ('Admin', [
+    ('Scopes', 'api_admin.scopes', ''),
+    ('Users', 'auth.users', ''),
+    ('Audit log', workspace, 'audit'),
+  ] if can_admin else []),
+] %}
+<div class="app-shell" data-shell>
+  <aside class="app-sidebar" id="app-sidebar">
+    <a class="shell-brand" href="{{ url_for('main.dashboard') }}">
+      <span class="brand-mark" aria-hidden="true">N</span>
+      NetGuard
+    </a>
+    <nav class="sidebar-nav" aria-label="Workspace">
+      {% for group, pages in links if pages %}
+      <div class="sidebar-group">
+        <p>{{ group }}</p>
+        {% for label, endpoint, destination in pages %}
+        {% if not (config.DEMO_MODE and endpoint == 'scans.scan') %}
+        {% set active = request.endpoint == endpoint and destination == current_view %}
+        <a href="{{ url_for(endpoint, view=destination) if destination else url_for(endpoint) }}"
+           {% if active %}aria-current="page"{% endif %} data-command-link>{{ label }}</a>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+    {% if config.DEMO_MODE %}
+    <p class="shell-demo">Read-only demo</p>
+    {% endif %}
+  </aside>
+  <button class="sidebar-scrim" type="button" data-sidebar-close aria-label="Close navigation"></button>
+  <div class="app-panel">
+    <header class="shell-header">
+      <button class="shell-menu button secondary" type="button" data-sidebar-toggle
+              aria-controls="app-sidebar" aria-expanded="false">Menu</button>
+      <div class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="{{ url_for('main.dashboard') }}">Workspace</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{% block page_name %}{{ view_label | default('Dashboard') }}{% endblock %}</span>
+      </div>
+      <div class="shell-tools">
+        <button type="button" class="shell-search button secondary" data-command-open>
+          Search <kbd>Ctrl K</kbd>
+        </button>
+        <a class="shell-notifications button secondary" data-notifications
+           href="{{ url_for('main.workspace', view='notifications') }}"
+           data-notification-source="{{ url_for('api_admin.notifications_api', unread=1) }}">
+          Notifications <span class="notification-count hidden" data-notification-count></span>
+        </a>
+        <details class="shell-user">
+          <summary>{{ shell_user.username }}</summary>
+          <div class="user-menu">
+            <span class="badge">{{ role | replace('_', ' ') | title }}</span>
+            <button type="button" class="button secondary" data-theme-toggle>Light mode</button>
+            <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="button secondary">Log out</button>
+            </form>
+          </div>
+        </details>
+      </div>
+    </header>
+    {% block workspace_content %}{% endblock %}
+  </div>
+</div>
+<dialog class="command-dialog" data-command-dialog aria-labelledby="command-title">
+  <div class="command-heading">
+    <h2 id="command-title">Search workspace</h2>
+    <form method="dialog"><button type="submit" class="button secondary">Close</button></form>
+  </div>
+  <label class="visually-hidden" for="command-query">Search pages or assets</label>
+  <input type="search" id="command-query" data-command-query autocomplete="off"
+         placeholder="Find a page or asset" autofocus />
+  <ul class="command-results" data-command-results></ul>
+  <p class="empty-state hidden" data-command-empty>No matching pages.</p>
+  <a class="command-assets button secondary" href="{{ url_for('main.workspace', view='assets') }}"
+     data-command-assets>Search asset inventory</a>
+</dialog>
+<script src="{{ url_for('static', filename='js/shell.js') }}" defer></script>
+{% endblock %}
+
+{% block global_theme_toggle %}{% endblock %}

@@ -1,20 +1,10 @@
-{% extends 'base.html' %}
+{% extends 'app_shell.html' %}
 
 {% block title %}{{ view_label }} · NetGuard{% endblock %}
 {% block head %}<meta name="csrf-token" content="{{ csrf_token() }}" />{% endblock %}
-{% block body_attributes %} data-console="{{ view }}" data-role="{{ user.role }}"{% endblock %}
+{% block body_attributes %} data-console="{{ view }}" data-role="{{ "viewer" if config.DEMO_MODE else user.role }}"{% endblock %}
 
-{% block content %}
-<nav class="workspace-nav tabs">
-  <a class="brand" href="{{ url_for('main.dashboard') }}">NETGUARD</a>
-  <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-  <a href="{{ url_for('scans.scan') }}">New scan</a>
-  {% for key, definition in workspace_views.items() if user.role in definition.roles %}
-  <a class="{% if key == view %}active{% endif %}" href="{{ url_for('main.workspace', view=key) }}">{{ definition.label }}</a>
-  {% endfor %}
-  {% if user.role == 'administrator' %}<a href="{{ url_for('api_admin.scopes') }}">Scopes</a><a href="{{ url_for('auth.users') }}">Users</a>{% endif %}
-  <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ user.username }})</button></form>
-</nav>
+{% block workspace_content %}
 <main class="page workspace" data-view="{{ view }}">
   <div class="heading">
     <div><p class="eyebrow">NETGUARD 2.1 WORKSPACE</p><h1>{{ view_label }}</h1><p class="muted">Role-aware operational controls for authorized assessment data.</p></div>
@@ -24,7 +14,7 @@
   <div class="loading-state hidden" data-loading role="status"><span class="skeleton" aria-hidden="true"></span>Loading workspace data…</div>
 
   {% if view == 'assets' %}
-  <section class="panel"><form class="toolbar" data-action="asset-search"><label for="asset-search">Search assets</label><input id="asset-search" name="search" placeholder="Hostname, IP, or display name" /><button class="button" type="submit">Search</button></form></section>
+  <section class="panel"><form class="toolbar" data-action="asset-search"><label for="asset-search">Search assets</label><input id="asset-search" name="search" value="{{ request.args.get('search', '') }}" placeholder="Hostname, IP, or display name" /><button class="button" type="submit">Search</button></form></section>
   <section class="panel hidden" data-asset-editor><form class="form-grid" data-action="asset-update"><input type="hidden" name="asset_id" /><label>Display name<input name="display_name" maxlength="160" /></label><label>Owner<input name="owner" maxlength="160" /></label><label>Department<input name="department" maxlength="160" /></label><label>Criticality<input name="criticality" type="number" min="1" max="5" /></label><label>Risk level<select name="risk_level"><option>unknown</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select></label><label>Tags<input name="tags" placeholder="web, production" /></label><button class="button" type="submit">Save asset</button><button class="button secondary" type="button" data-action="close-asset-editor">Cancel</button></form></section>
   <section class="table-wrap"><table><thead><tr><th>Asset</th><th>Address</th><th>Risk</th><th>Criticality</th><th>Services</th><th>Last seen</th><th>Manage</th></tr></thead><tbody data-table="assets"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody></table></section>
   {% elif view == 'vulnerabilities' %}

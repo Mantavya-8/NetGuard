@@ -17,13 +17,15 @@
 
 - Session 2.1 on `phase2-ui`. All pages share a base template and a dark-first theme with a persistent light toggle, local fonts, and consistent severity badges. Verified login, theme persistence, and the risk workspace in Chrome.
 
+- Session 2.2. Added the responsive role-aware shell, breadcrumbs, unread notifications, user menu, and a keyboard-accessible command palette that searches pages and assets. Verified desktop and mobile layouts in Chrome.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 2.2 can add the app shell and command palette. Scope assignment from Session 1.1 remains pending.
+Session 2.3 can redesign the dashboard and add owner-filtered chart data. Scope assignment from Session 1.1 remains pending.
 
 ## Verification
 

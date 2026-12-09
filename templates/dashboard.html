@@ -1,18 +1,10 @@
-{% extends 'base.html' %}
+{% extends 'app_shell.html' %}
 
 {% block title %}Dashboard · NetGuard{% endblock %}
 
-{% block content %}
-<nav class="workspace-nav tabs">
-  <a class="brand" href="{{ url_for('main.dashboard') }}">NETGUARD</a>
-  <a class="active" href="{{ url_for('main.dashboard') }}">Dashboard</a>
-  <a href="{{ url_for('scans.scan') }}">New scan</a>
-  {% for key, definition in workspace_views.items() if user.role in definition.roles %}
-  <a href="{{ url_for('main.workspace', view=key) }}">{{ definition.label }}</a>
-  {% endfor %}
-  {% if user.role == 'administrator' %}<a href="{{ url_for('api_admin.scopes') }}">Scopes</a><a href="{{ url_for('auth.users') }}">Users</a>{% endif %}
-  <form method="post" action="{{ url_for('auth.logout') }}" class="logout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}" /><button type="submit">Log out ({{ username }})</button></form>
-</nav>
+{% block page_name %}Dashboard{% endblock %}
+
+{% block workspace_content %}
 <main class="page">
   <div class="heading">
     <div>
@@ -22,9 +14,11 @@
         Track exposure, findings, and scan activity in one place.
       </p>
     </div>
+    {% if user.role != "viewer" and not config.DEMO_MODE %}
     <a class="button" href="{{ url_for('scans.scan') }}"
       >New scan <span>+</span></a
     >
+    {% endif %}
   </div>
 
   <div class="stats">
@@ -44,6 +38,7 @@
     {% endfor %}
   </section>
 
+  {% if user.role != "viewer" and not config.DEMO_MODE %}
   <div class="import-box">
     <div>
       <b>Import Nessus or OpenVAS results</b
@@ -62,7 +57,9 @@
     </form>
   </div>
 
-  <div class="section-heading">
+  {% endif %}
+
+  <div class="section-heading" id="recent-scans">
     <h2>Recent scans</h2>
     <span>{{ totals.completed }} completed</span>
   </div>

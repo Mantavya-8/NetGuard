@@ -10,8 +10,10 @@
   </head>
   <body{% block body_attributes %}{% endblock %}>
     {% block content %}{% endblock %}
+    {% block global_theme_toggle %}
     <button class="theme-toggle button secondary" type="button" data-theme-toggle>
       Light mode
     </button>
+    {% endblock %}
   </body>
 </html>
