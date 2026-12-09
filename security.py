@@ -13,6 +13,14 @@ from flask import abort, current_app, redirect, request, session, url_for
 _login_failures: dict[str, deque[float]] = defaultdict(deque)
 
 
+MIN_PASSWORD_LENGTH = 12
+
+
+def validate_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
+
+
 def csrf_token() -> str:
     token = session.get("csrf_token")
     if not token:

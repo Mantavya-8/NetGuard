@@ -166,3 +166,40 @@ def test_concurrent_safe_upload_lifecycle(client, login_as):
         response = client.post("/import", data={"csrf_token": token, "report": (io.BytesIO(xml), "report.xml"), "target": "127.0.0.1"}, content_type="multipart/form-data")
         assert response.status_code == 302
     assert not list(Path(app_module.BASE_DIR / "instance").glob("tmp*.xml"))
+
+def test_security_headers_on_success_and_error(client):
+    for path, status in (("/login", 200), ("/no-such-page", 404)):
+        response = client.get(path)
+        assert response.status_code == status
+        headers = response.headers
+        assert "script-src 'self'" in headers["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+        assert headers["X-Frame-Options"] == "DENY"
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+        assert headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+
+
+def test_login_only_links_to_enabled_registration(client, monkeypatch):
+    monkeypatch.delenv("NETGUARD_ALLOW_PUBLIC_REGISTRATION", raising=False)
+    assert b'href="/register"' not in client.get("/login").data
+    assert client.get("/register").status_code == 404
+
+    monkeypatch.setenv("NETGUARD_ALLOW_PUBLIC_REGISTRATION", "1")
+    assert b'href="/register"' in client.get("/login").data
+    assert client.get("/register").status_code == 200
+
+
+def test_account_creation_routes_share_password_minimum(client, login_as, monkeypatch):
+    login_as()
+    monkeypatch.setenv("NETGUARD_ALLOW_PUBLIC_REGISTRATION", "1")
+    monkeypatch.setattr(app_module, "user_count", lambda: 0)
+    for path, username in (("/setup", "new-admin"), ("/register", "new-viewer"), ("/users", "managed-user")):
+        for password, status in (("a" * 11, 400), ("a" * 12, 302)):
+            response = client.post(path, data={
+                "csrf_token": csrf(client, path),
+                "username": username,
+                "password": password,
+                "confirmation": password,
+            })
+            assert response.status_code == status

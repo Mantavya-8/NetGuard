@@ -62,6 +62,7 @@ from importers import parse_security_report
 from report_generator import write_report
 from scope import authorize_target, normalize_scope
 from security import (
+    MIN_PASSWORD_LENGTH,
     can_access_scan,
     clear_login_failures,
     csrf_token,
@@ -72,6 +73,7 @@ from security import (
     role_required,
     safe_next_url,
     validate_csrf,
+    validate_password,
 )
 from scanner import execute_scan, validate_target
 from worker import ScanWorker
@@ -114,9 +116,28 @@ def protect_state_changes():
     validate_csrf()
 
 
+@app.after_request
+def add_security_headers(response: Response) -> Response:
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self'; "
+        "style-src-attr 'unsafe-inline'; object-src 'none'; "
+        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    )
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
+
+
 @app.context_processor
 def security_context():
-    return {"csrf_token": csrf_token, "current_user": current_user()}
+    return {
+        "csrf_token": csrf_token,
+        "current_user": current_user(),
+        "min_password_length": MIN_PASSWORD_LENGTH,
+        "public_registration_enabled": os.environ.get("NETGUARD_ALLOW_PUBLIC_REGISTRATION") == "1",
+    }
 
 
 @app.errorhandler(413)
@@ -137,11 +158,12 @@ def setup():
         username, password = request.form.get("username", "").strip(), request.form.get(
             "password", ""
         )
-        if len(username) < 3 or len(password) < 10:
-            return render_template(
-                "setup.html",
-                error="Username must be 3+ characters and password must be 10+ characters.",
-            )
+        try:
+            if len(username) < 3:
+                raise ValueError("Username must be at least 3 characters.")
+            validate_password(password)
+        except ValueError as error:
+            return render_template("setup.html", error=str(error)), 400
         create_user_with_role(username, generate_password_hash(password), "administrator")
         return redirect(url_for("login"))
     return render_template("setup.html")
@@ -177,14 +199,12 @@ def register():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
         confirmation = request.form.get("confirmation", "")
-        if len(username) < 3 or len(password) < 10:
-            return (
-                render_template(
-                    "register.html",
-                    error="Username must be 3+ characters and password must be 10+ characters.",
-                ),
-                400,
-            )
+        try:
+            if len(username) < 3:
+                raise ValueError("Username must be at least 3 characters.")
+            validate_password(password)
+        except ValueError as error:
+            return render_template("register.html", error=str(error)), 400
         if password != confirmation:
             return (
                 render_template("register.html", error="Passwords do not match."),
@@ -603,8 +623,11 @@ def users():
             username = request.form.get("username", "").strip()
             password = request.form.get("password", "")
             role = request.form.get("role", "viewer")
-            if len(username) < 3 or len(password) < 12 or password != request.form.get("confirmation", ""):
-                raise ValueError("Use a matching password of at least 12 characters")
+            if len(username) < 3:
+                raise ValueError("Username must be at least 3 characters.")
+            validate_password(password)
+            if password != request.form.get("confirmation", ""):
+                raise ValueError("Passwords do not match.")
             create_user_with_role(username, generate_password_hash(password), role)
         except (ValueError, TypeError) as error:
             return render_template("users.html", users=list_users(), error=str(error)), 400

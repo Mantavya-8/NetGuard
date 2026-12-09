@@ -16,8 +16,7 @@
         <p class="eyebrow">FIRST-RUN SETUP</p>
         <h1>Set up your security workspace.</h1>
         <p class="lead">
-          Create the first administrator account. You can add more accounts from
-          the registration page afterwards.
+          Create the first administrator account.
         </p>
       </section>
       <section class="auth-card">
@@ -43,7 +42,7 @@
             type="password"
             name="password"
             autocomplete="new-password"
-            minlength="10"
+            minlength="{{ min_password_length }}"
             required
           />
           <button class="button" type="submit">

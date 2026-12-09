@@ -41,7 +41,7 @@
       {% elif view == 'comparison' %}
       <section class="panel"><form class="form-grid" data-action="comparison"><label>Baseline scan ID<input name="first_id" type="number" min="1" required /></label><label>Current scan ID<input name="second_id" type="number" min="1" required /></label><button class="button" type="submit">Compare scans</button></form></section><section class="panel" data-comparison-result><p class="muted">Choose two scans to see new, existing, and no-longer-observed findings.</p></section>
       {% elif view == 'risk' %}
-      <section class="table-wrap"><table><thead><tr><th>Finding</th><th>CVE</th><th>Score</th><th>Severity</th><th>Factors</th><th>Created</th></tr></thead><tbody data-table="risk"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
+      <section class="table-wrap"><table><thead><tr><th>Finding</th><th>CVE</th><th>Score</th><th>Severity</th><th>Score breakdown (points)</th><th>Created</th></tr></thead><tbody data-table="risk"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
       {% elif view == 'notifications' %}
       <section class="table-wrap"><table><thead><tr><th>Type</th><th>Title</th><th>Message</th><th>Created</th><th>Read</th></tr></thead><tbody data-table="notifications"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></section>
       {% elif view == 'audit' %}

@@ -44,7 +44,7 @@
             type="password"
             name="password"
             autocomplete="new-password"
-            minlength="10"
+            minlength="{{ min_password_length }}"
             required
           />
           <label for="confirmation">Confirm password</label>
@@ -53,7 +53,7 @@
             type="password"
             name="confirmation"
             autocomplete="new-password"
-            minlength="10"
+            minlength="{{ min_password_length }}"
             required
           />
           <button class="button" type="submit">
