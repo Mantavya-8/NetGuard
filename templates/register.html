@@ -1,69 +1,62 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Create account · NetGuard</title>
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/app.css') }}"
-    />
-  </head>
-  <body class="auth-page">
-    <main class="auth-shell single-auth">
-      <section class="auth-brand-panel compact-brand">
-        <a class="brand" href="{{ url_for('auth.login') }}">NETGUARD</a>
-        <p class="eyebrow">AUTHORIZED ACCESS</p>
-        <h1>Build a safer view of your network.</h1>
-        <p class="lead">
-          Create your workspace account to run scans and review assessment
-          reports.
-        </p>
-      </section>
-      <section class="auth-card">
-        <p class="eyebrow">GET STARTED</p>
-        <h2>Create your account</h2>
-        <p class="muted">Use a strong password with at least 10 characters.</p>
-        {% if error %}
-        <div class="alert">{{ error }}</div>
-        {% endif %}
-        <form method="post" class="auth-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <label for="username">Username</label>
-          <input
-            id="username"
-            name="username"
-            autocomplete="username"
-            minlength="3"
-            required
-            autofocus
-          />
-          <label for="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            name="password"
-            autocomplete="new-password"
-            minlength="{{ min_password_length }}"
-            required
-          />
-          <label for="confirmation">Confirm password</label>
-          <input
-            id="confirmation"
-            type="password"
-            name="confirmation"
-            autocomplete="new-password"
-            minlength="{{ min_password_length }}"
-            required
-          />
-          <button class="button" type="submit">
-            Create account <span>→</span>
-          </button>
-        </form>
-        <p class="auth-footer">
-          Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
-        </p>
-      </section>
-    </main>
-  </body>
-</html>
+{% extends 'base.html' %}
+
+{% block title %}Create account · NetGuard{% endblock %}
+{% block body_attributes %} class="auth-page"{% endblock %}
+
+{% block content %}
+<main class="auth-shell single-auth">
+  <section class="auth-brand-panel compact-brand">
+    <a class="brand" href="{{ url_for('auth.login') }}">NETGUARD</a>
+    <p class="eyebrow">AUTHORIZED ACCESS</p>
+    <h1>Build a safer view of your network.</h1>
+    <p class="lead">
+      Create your workspace account to run scans and review assessment
+      reports.
+    </p>
+  </section>
+  <section class="auth-card">
+    <p class="eyebrow">GET STARTED</p>
+    <h2>Create your account</h2>
+    <p class="muted">Use a strong password with at least 10 characters.</p>
+    {% if error %}
+    <div class="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label for="username">Username</label>
+      <input
+        id="username"
+        name="username"
+        autocomplete="username"
+        minlength="3"
+        required
+        autofocus
+      />
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        autocomplete="new-password"
+        minlength="{{ min_password_length }}"
+        required
+      />
+      <label for="confirmation">Confirm password</label>
+      <input
+        id="confirmation"
+        type="password"
+        name="confirmation"
+        autocomplete="new-password"
+        minlength="{{ min_password_length }}"
+        required
+      />
+      <button class="button" type="submit">
+        Create account <span>→</span>
+      </button>
+    </form>
+    <p class="auth-footer">
+      Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
+    </p>
+  </section>
+</main>
+{% endblock %}

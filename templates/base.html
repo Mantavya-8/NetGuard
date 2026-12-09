@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}NetGuard{% endblock %}</title>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}" />
+    {% block head %}{% endblock %}
+  </head>
+  <body{% block body_attributes %}{% endblock %}>
+    {% block content %}{% endblock %}
+    <button class="theme-toggle button secondary" type="button" data-theme-toggle>
+      Light mode
+    </button>
+  </body>
+</html>

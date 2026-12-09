@@ -15,13 +15,15 @@
 
 - Session 1.5 demo. Added a local read-only app with three fictional accounts and 36 assessments over roughly 60 days, plus a Compose file that binds to loopback.
 
+- Session 2.1 on `phase2-ui`. All pages share a base template and a dark-first theme with a persistent light toggle, local fonts, and consistent severity badges. Verified login, theme persistence, and the risk workspace in Chrome.
+
 ## In progress
 
 None.
 
 ## Next
 
-Session 2.1 can build the design system over the seeded demo. Scope assignment from Session 1.1 remains pending.
+Session 2.2 can add the app shell and command palette. Scope assignment from Session 1.1 remains pending.
 
 ## Verification
 

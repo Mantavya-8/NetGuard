@@ -31,6 +31,17 @@
     row.appendChild(td);
     return td;
   };
+  const severityCell = (row, severity) => {
+    const column = cell(row, "");
+    if (!severity) return;
+    const badge = document.createElement("span");
+    badge.classList.add("badge", "severity");
+    if (["critical", "high", "medium", "low", "info"].includes(severity)) {
+      badge.classList.add(severity);
+    }
+    badge.textContent = severity;
+    column.replaceChildren(badge);
+  };
   const empty = (name, count, message = "No records found.") => {
     const body = document.querySelector(`[data-table="${name}"]`);
     if (!body) return null;
@@ -68,7 +79,7 @@
       const row = document.createElement("tr");
       cell(row, asset.display_name || asset.hostname || asset.asset_uid);
       cell(row, asset.primary_ip || asset.hostname);
-      cell(row, asset.risk_level);
+      severityCell(row, asset.risk_level);
       cell(row, asset.criticality);
       cell(row, asset.vulnerability_count);
       cell(row, asset.last_seen);
@@ -204,7 +215,7 @@
       cell(row, item.title);
       cell(row, item.cve_id);
       cell(row, item.score);
-      cell(row, item.severity);
+      severityCell(row, item.severity);
       cell(row, formatRiskBreakdown(item.breakdown));
       cell(row, item.created_at);
       body.appendChild(row);
@@ -306,7 +317,7 @@
         const row = document.createElement("tr");
         const td = cell(row, body.dataset.emptyMessage || "No records found.");
         td.colSpan = Number(body.dataset.emptyColumns || 1);
-        td.className = "muted";
+        td.className = "empty-state";
         body.appendChild(row);
       }
     } catch (error) {

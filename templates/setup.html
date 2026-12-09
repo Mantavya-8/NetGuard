@@ -1,55 +1,48 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Initial setup · NetGuard</title>
-    <link
-      rel="stylesheet"
-      href="{{ url_for('static', filename='css/app.css') }}"
-    />
-  </head>
-  <body class="auth-page">
-    <main class="auth-shell single-auth">
-      <section class="auth-brand-panel compact-brand">
-        <p class="brand">NETGUARD</p>
-        <p class="eyebrow">FIRST-RUN SETUP</p>
-        <h1>Set up your security workspace.</h1>
-        <p class="lead">
-          Create the first administrator account.
-        </p>
-      </section>
-      <section class="auth-card">
-        <p class="eyebrow">ADMINISTRATOR</p>
-        <h2>Create admin account</h2>
-        {% if error %}
-        <div class="alert">{{ error }}</div>
-        {% endif %}
-        <form method="post" class="auth-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <label for="username">Username</label>
-          <input
-            id="username"
-            name="username"
-            autocomplete="username"
-            minlength="3"
-            required
-            autofocus
-          />
-          <label for="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            name="password"
-            autocomplete="new-password"
-            minlength="{{ min_password_length }}"
-            required
-          />
-          <button class="button" type="submit">
-            Finish setup <span>→</span>
-          </button>
-        </form>
-      </section>
-    </main>
-  </body>
-</html>
+{% extends 'base.html' %}
+
+{% block title %}Initial setup · NetGuard{% endblock %}
+{% block body_attributes %} class="auth-page"{% endblock %}
+
+{% block content %}
+<main class="auth-shell single-auth">
+  <section class="auth-brand-panel compact-brand">
+    <p class="brand">NETGUARD</p>
+    <p class="eyebrow">FIRST-RUN SETUP</p>
+    <h1>Set up your security workspace.</h1>
+    <p class="lead">
+      Create the first administrator account.
+    </p>
+  </section>
+  <section class="auth-card">
+    <p class="eyebrow">ADMINISTRATOR</p>
+    <h2>Create admin account</h2>
+    {% if error %}
+    <div class="alert">{{ error }}</div>
+    {% endif %}
+    <form method="post" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <label for="username">Username</label>
+      <input
+        id="username"
+        name="username"
+        autocomplete="username"
+        minlength="3"
+        required
+        autofocus
+      />
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        autocomplete="new-password"
+        minlength="{{ min_password_length }}"
+        required
+      />
+      <button class="button" type="submit">
+        Finish setup <span>→</span>
+      </button>
+    </form>
+  </section>
+</main>
+{% endblock %}
