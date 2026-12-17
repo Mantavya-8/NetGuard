@@ -173,3 +173,11 @@ def test_legacy_pages(tmp_path, monkeypatch):
     assert db.get_user("legacy")["role"] == "administrator"
     with pytest.raises(ValueError):
         recover_admin("legacy")
+
+def test_network_guard_is_installed(monkeypatch):
+    import socket
+
+    # A second barrier ensures the regression itself never makes a connection.
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: [])
+    with pytest.raises(AssertionError, match="External operation"):
+        socket.create_connection(("example.invalid", 80))

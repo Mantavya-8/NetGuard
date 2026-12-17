@@ -60,6 +60,7 @@ def test_approved_ports_are_passed_to_scanner(test_app, monkeypatch):
         return []
 
     monkeypatch.setattr(scanner, "run_nmap", fake_nmap)
+    monkeypatch.setattr(scanner, "run_socket_fallback", lambda *args: [])
     scanner.execute_scan(scan_id, "127.0.0.1", "quick")
     assert observed["ports"] == [443]
     assert database.get_scan(scan_id)["status"] == "completed"

@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import re
+import secrets
+import socket
+import subprocess
+from functools import lru_cache
 
 import pytest
 
@@ -10,13 +14,37 @@ from werkzeug.security import generate_password_hash
 from netguard import create_app
 
 
+@pytest.fixture(autouse=True)
+def isolate_external_operations(monkeypatch, tmp_path):
+    def deny(*args, **kwargs):
+        raise AssertionError("External operation requires an explicit test double")
+
+    monkeypatch.setattr(socket, "getaddrinfo", deny)
+    monkeypatch.setattr(socket, "create_connection", deny)
+    monkeypatch.setattr(socket.socket, "connect", deny)
+    monkeypatch.setattr(socket.socket, "connect_ex", deny)
+    monkeypatch.setattr(socket.socket, "sendto", deny)
+    monkeypatch.setattr(subprocess, "Popen", deny)
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "scanner.db")
+    monkeypatch.setenv("NETGUARD_SECRET_KEY", secrets.token_hex(32))
+    monkeypatch.setenv("NETGUARD_ENV", "testing")
+    monkeypatch.setenv("NETGUARD_ENABLE_EMAIL", "0")
+    monkeypatch.setenv("NETGUARD_ALLOW_PUBLIC_REGISTRATION", "0")
+    monkeypatch.setattr("netguard.config._load_local_env", lambda path: None)
+
+
+@lru_cache(maxsize=3)
+def fixture_hash(value):
+    return generate_password_hash(value)
+
+
 @pytest.fixture()
 def test_app(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "scanner.db")
     app = create_app({"TESTING": True})
-    admin_id = database.create_user_with_role("admin", generate_password_hash("Admin-password-123"), "administrator")
-    analyst_id = database.create_user_with_role("analyst", generate_password_hash("Analyst-password-123"), "security_analyst")
-    viewer_id = database.create_user_with_role("viewer", generate_password_hash("Viewer-password-123"), "viewer")
+    admin_id = database.create_user_with_role("admin", fixture_hash("Admin-password-123"), "administrator")
+    analyst_id = database.create_user_with_role("analyst", fixture_hash("Analyst-password-123"), "security_analyst")
+    viewer_id = database.create_user_with_role("viewer", fixture_hash("Viewer-password-123"), "viewer")
     scope_id = database.create_scope(admin_id, kind="ip", value="127.0.0.1", allow_private=True)
     return app, {"admin": admin_id, "analyst": analyst_id, "viewer": viewer_id, "scope": scope_id}
 
