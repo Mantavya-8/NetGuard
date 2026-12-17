@@ -147,3 +147,29 @@ def test_import_rolls_back_partial_batch(test_app):
     assert db.claim_next_job() is None
     db.sync_scan_inventory(sid)
     assert len(db.list_risk_assessments()) == 1
+
+def test_legacy_pages(tmp_path, monkeypatch):
+    import sqlite3
+    from database.dashboard import dashboard_snapshot
+
+    path = tmp_path / "legacy.db"
+    monkeypatch.setattr(db, "DB_PATH", path)
+    with closing(sqlite3.connect(path)) as con:
+        con.executescript("""
+            CREATE TABLE users(id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT);
+            CREATE TABLE scans(id INTEGER PRIMARY KEY, target TEXT, status TEXT);
+            CREATE TABLE findings(id INTEGER PRIMARY KEY, scan_id INTEGER, title TEXT);
+            INSERT INTO users VALUES(3, 'legacy', 'hash');
+            INSERT INTO scans VALUES(1,'fixture','completed');
+            INSERT INTO findings VALUES(2,1,'kept');
+        """)
+    db.init_db()
+    db.init_db()
+    assert db.list_users()[0]["role"] == "viewer"
+    assert dashboard_snapshot(None)["kpis"][0]["value"] == 1
+    assert db.get_scan(1)["findings"][0]["title"] == "kept"
+    from migrations.__main__ import recover_admin
+    recover_admin("legacy")
+    assert db.get_user("legacy")["role"] == "administrator"
+    with pytest.raises(ValueError):
+        recover_admin("legacy")
