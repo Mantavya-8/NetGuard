@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
+
 from . import get_connection
 from ._time import _now
 from .assets import _get_or_create_asset
@@ -11,15 +13,24 @@ from .notifications import create_notification
 
 def sync_scan_inventory(scan_id: int) -> int:
     """Persist assets, services, findings, and redacted detection evidence for a scan."""
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        created, alerts = write_inventory(connection, scan_id)
+    notify_inventory(alerts)
+    return created
+
+
+def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
     from risk import RiskInputs, persist_risk_assessment
 
     observed_at = _now()
     created = 0
     risk_inputs: list[tuple[int, int, RiskInputs]] = []
-    with get_connection() as connection:
+    alerts = []
+    with nullcontext(transaction) as connection:
         scan = connection.execute("SELECT target, owner_id FROM scans WHERE id = ?", (scan_id,)).fetchone()
         if not scan:
-            return 0
+            return 0, []
         target = str(scan["target"])
         rows = connection.execute("SELECT * FROM findings WHERE scan_id = ?", (scan_id,)).fetchall()
         for row in rows:
@@ -68,13 +79,21 @@ def sync_scan_inventory(scan_id: int) -> int:
             (observed_at, scan_id, observed_at, scan_id),
         )
     for record_id, finding_id, inputs in risk_inputs:
-        result = persist_risk_assessment(record_id, finding_id, inputs)
+        result = persist_risk_assessment(record_id, finding_id, inputs, transaction=transaction)
         if result.get("severity") == "critical" or inputs.kev is True:
-            with get_connection() as connection:
-                recipients = [row[0] for row in connection.execute("SELECT id FROM users WHERE role = 'administrator' OR (role = 'security_analyst' AND id = ?)", (scan["owner_id"],))]
-            for recipient in recipients:
-                create_notification(recipient, "critical_finding" if result.get("severity") == "critical" else "kev_finding", "Priority finding detected", f"Finding record {record_id} requires review.", "finding", str(record_id))
-    return created
+            recipients = transaction.execute(
+                "SELECT id FROM users WHERE role='administrator' OR (role='security_analyst' AND id=?)",
+                (scan["owner_id"],),
+            )
+            kind = "critical_finding" if result.get("severity") == "critical" else "kev_finding"
+            alerts.extend((row[0], kind, record_id) for row in recipients)
+    return created, alerts
+
+
+def notify_inventory(alerts: list[tuple]) -> None:
+    for recipient, kind, record_id in alerts:
+        create_notification(recipient, kind, "Priority finding detected",
+                            f"Finding record {record_id} requires review.", "finding", str(record_id))
 
 
 def backfill_inventory() -> int:

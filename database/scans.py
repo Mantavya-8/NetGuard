@@ -7,9 +7,8 @@ from typing import Any
 
 from . import get_connection
 from .jobs import check_lease
-from .jobs import finish_job, get_job_for_scan
-from .findings import add_finding
-from .inventory import sync_scan_inventory
+from .findings import insert_finding
+from .inventory import write_inventory, notify_inventory
 
 
 def create_scan(target: str, mode: str = "quick", owner_id: int | None = None, scope_id: int | None = None) -> int:
@@ -110,17 +109,19 @@ def dashboard_metrics(owner_id: int | None = None) -> dict[str, Any]:
 
 
 def import_scan(source: str, target: str, findings: list[dict[str, Any]], owner_id: int | None = None) -> int:
-    scan_id = create_scan(target, "import", owner_id)
-    update_scan(
-        scan_id,
-        status="completed",
-        started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        completed_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    )
-    for finding in findings:
-        add_finding(scan_id, finding)
-    job = get_job_for_scan(scan_id)
-    if job:
-        finish_job(int(job["id"]), "completed")
-    sync_scan_inventory(scan_id)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with get_connection() as connection:
+        scan_id = connection.execute(
+            """INSERT INTO scans(target, mode, owner_id, status, progress, started_at, completed_at)
+               VALUES (?, 'import', ?, 'completed', 100, ?, ?) RETURNING id""",
+            (target, owner_id, now, now),
+        ).fetchone()[0]
+        for finding in findings:
+            insert_finding(connection, scan_id, finding)
+        _, alerts = write_inventory(connection, scan_id)
+        connection.execute(
+            "INSERT INTO scan_jobs(scan_id, state, finished_at) VALUES (?, 'completed', ?)",
+            (scan_id, now),
+        )
+    notify_inventory(alerts)
     return scan_id

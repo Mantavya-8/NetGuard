@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 import os
 import time
 from dataclasses import dataclass
@@ -64,10 +65,10 @@ def score_to_risk_level(score: float | None) -> str:
     return "low"
 
 
-def persist_risk_assessment(finding_record_id: int | None, finding_id: int | None, inputs: RiskInputs) -> dict[str, object]:
+def persist_risk_assessment(finding_record_id: int | None, finding_id: int | None, inputs: RiskInputs, *, transaction=None) -> dict[str, object]:
     result = score_risk(inputs)
     if result["score"] is not None:
-        with database.get_connection() as connection:
+        with (nullcontext(transaction) if transaction is not None else database.get_connection()) as connection:
             connection.execute("INSERT INTO risk_assessments (finding_record_id, finding_id, score, severity, model_version, breakdown) VALUES (?, ?, ?, ?, ?, ?)", (finding_record_id, finding_id, result["score"], result["severity"], result["model_version"], json.dumps(result["breakdown"])))
     return result
 

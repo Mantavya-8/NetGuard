@@ -77,10 +77,19 @@ def finding_record_access(record_id: int, user_id: int, role: str) -> bool:
 
 
 def add_finding(scan_id: int, finding: dict[str, Any]) -> None:
-    columns = ["scan_id", *finding.keys()]
     with get_connection() as connection:
         check_lease(connection, scan_id)
-        connection.execute(
-            f"INSERT INTO findings ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
-            (scan_id, *finding.values()),
-        )
+        insert_finding(connection, scan_id, finding)
+
+
+def insert_finding(connection, scan_id: int, finding: dict[str, Any]) -> None:
+    allowed = {"host", "port", "protocol", "service", "product", "version", "cpe", "cve_id",
+               "cvss", "confidence", "match_source", "impact", "recommendation", "severity",
+               "title", "description", "evidence", "created_at"}
+    if not finding.keys() <= allowed:
+        raise ValueError("Unexpected finding field")
+    columns = ["scan_id", *finding]
+    connection.execute(
+        f"INSERT INTO findings ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
+        (scan_id, *finding.values()),
+    )

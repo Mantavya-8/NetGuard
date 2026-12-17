@@ -134,3 +134,16 @@ def test_cancel_queue_and_late_write(test_app):
     assert job["state"] == "cancelled" and job["finished_at"]
     db.finish_job(job["id"], "completed")
     assert db.get_scan(sid)["status"] == "cancelled"
+
+def test_import_rolls_back_partial_batch(test_app):
+    import sqlite3
+
+    _, ids = test_app
+    with pytest.raises(sqlite3.IntegrityError):
+        db.import_scan("fixture", "127.0.0.1", [{"title": "ok"}, {"title": None}], ids["admin"])
+    assert not db.list_scans()
+    sid = db.import_scan("fixture", "127.0.0.1", [{"title": "ok"}], ids["admin"])
+    assert db.get_job_for_scan(sid)["state"] == "completed"
+    assert db.claim_next_job() is None
+    db.sync_scan_inventory(sid)
+    assert len(db.list_risk_assessments()) == 1
