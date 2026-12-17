@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, url_fo
 from database.audit import list_audit_events
 from database.notifications import list_notifications
 from database.scopes import create_scope, list_scopes
-from scope import normalize_scope
+from scope import normalize_expiry, normalize_scope
 
 from ..security import current_user, login_required, role_required
 
@@ -42,9 +42,9 @@ def scopes():
                          include_subdomains=request.form.get("include_subdomains") == "on",
                          allow_private=request.form.get("allow_private") == "on",
                          exclusions=exclusions, approved_ports=ports or None, notes=request.form.get("notes", "").strip(),
-                         expires_at=request.form.get("expires_at") or None,
+                         expires_at=normalize_expiry(request.form["expires_at"]) if request.form.get("expires_at") else None,
                          max_targets=max(1, int(request.form.get("max_targets", "1"))))
             return redirect(url_for("api_admin.scopes"))
-        except (ValueError, TypeError) as error:
+        except (ValueError, TypeError, OverflowError) as error:
             return render_template("scopes.html", scopes=list_scopes(), error=str(error)), 400
     return render_template("scopes.html", scopes=list_scopes())

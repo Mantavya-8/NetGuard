@@ -38,11 +38,21 @@ def _is_blocked_address(address: ipaddress._BaseAddress) -> bool:
     return bool(address.is_loopback or address.is_private or address.is_link_local or address.is_multicast or address == BLOCKED_METADATA)
 
 
+def normalize_expiry(value: str) -> str:
+    instant = datetime.fromisoformat(value)
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    return instant.astimezone(timezone.utc).isoformat()
+
+
 def _scope_expired(scope: dict) -> bool:
     expires = scope.get("expires_at")
     if not expires:
         return False
-    return datetime.fromisoformat(expires).replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc)
+    try:
+        return datetime.fromisoformat(normalize_expiry(expires)) <= datetime.now(timezone.utc)
+    except (ValueError, TypeError, OverflowError):
+        return True
 
 
 def _matches(scope: dict, target: str) -> bool:

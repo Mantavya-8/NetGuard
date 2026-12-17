@@ -68,3 +68,12 @@ def test_demoted_schedule(test_app):
     run_due_schedules()
     assert not db.list_jobs()
     assert db.list_audit_events()[0]["outcome"] == "denied"
+
+def test_offset_expiry():
+    from datetime import datetime, timedelta, timezone
+    from scope import _scope_expired
+
+    local = timezone(timedelta(hours=5, minutes=30))
+    past = (datetime.now(local) - timedelta(hours=1)).isoformat()
+    assert _scope_expired({"expires_at": past})
+    assert _scope_expired({"expires_at": "invalid"})
