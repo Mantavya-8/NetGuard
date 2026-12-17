@@ -75,7 +75,7 @@ def _excluded(scope: dict, item: dict, target: str) -> bool:
     return _matches({**scope, "kind": kind, "value": value}, target)
 
 
-def authorize_target(target: str, scopes: list[dict], *, resolve_dns: bool = True) -> dict:
+def authorize_target(target: str, scopes: list[dict], *, resolve_dns: bool = True, approved: list[str] | None = None) -> dict:
     target = target.strip()
     candidates = [target]
     target_network = None
@@ -109,6 +109,14 @@ def authorize_target(target: str, scopes: list[dict], *, resolve_dns: bool = Tru
                 raise ValueError("Range too large to validate safely")
             if any(_is_blocked_address(address) for address in target_network):
                 raise ValueError("Range contains an unapproved private or local address")
+        if approved is not None:
+            if target_network is None:
+                resolved = sorted(set(candidates[1:]))
+                if not resolved or len(resolved) > int(scope.get("max_targets") or 1):
+                    raise ValueError("Unresolved destination or target count exceeds authorization")
+                approved.extend(str(ipaddress.ip_address(ip)) for ip in resolved)
+            else:
+                approved.append(str(target_network.network_address) if target_network.num_addresses == 1 else str(target_network))
         return scope
     raise ValueError("Target is not covered by an active authorized scope")
 

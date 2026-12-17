@@ -28,3 +28,25 @@ def test_scope_overlap():
     with pytest.raises(ValueError):
         authorize_target(rule["value"], [rule], resolve_dns=False)
     assert authorize_target("192.0.2.8/30", [rule]) == rule
+
+def test_destination_is_resolved_once(monkeypatch):
+    import assessment
+    import socket
+
+    calls = []
+
+    def resolve(*args, **kwargs):
+        calls.append(args[0])
+        return [(2, 1, 6, "", ("93.184.216.34", 0))]
+
+    def blocked(endpoint, **kwargs):
+        calls.append(endpoint)
+        raise OSError("offline")
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(socket, "create_connection", blocked)
+    result = assessment.assess_url("https://example.test/", [
+        dict(kind="domain", value="example.test", allow_private=False)
+    ])
+    assert result["error"]
+    assert calls == ["example.test", ("93.184.216.34", 443), ("93.184.216.34", 443)]

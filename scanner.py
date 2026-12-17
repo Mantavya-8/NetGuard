@@ -217,7 +217,11 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick", job_id: int
             scope = connection.execute("SELECT * FROM authorized_scopes WHERE id = ?", (scan[0],)).fetchone() if scan and scan[0] else None
         if scope is None:
             raise ValueError("Scan has no valid authorized scope")
-        authorize_target(target, [dict(scope)])
+        approved: list[str] = []
+        authorize_target(target, [dict(scope)], approved=approved)
+        if len(approved) != 1:
+            raise ValueError("Ambiguous hostname. Require a single approved destination.")
+        target = approved[0]
         scope_data = dict(scope)
         approved_ports = [int(port) for port in json.loads(scope_data.get("approved_ports") or "[]")]
         if any(port not in COMMON_PORTS and not 1 <= port <= 65535 for port in approved_ports):
@@ -240,7 +244,10 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick", job_id: int
         findings: list[dict[str, object]] = []
         total_targets = max(len(targets), 1)
         for index, host in enumerate(targets, start=1):
-            authorize_target(host, [scope_data])
+            if len(targets) > 1 or host != target:
+                if ipaddress.ip_address(host) not in network:
+                    raise ValueError("Unexpected discovery result")
+                authorize_target(host, [scope_data], resolve_dns=False)
             if job_id is not None and is_job_cancel_requested(job_id):
                 update_scan(scan_id, status="cancelled", progress_message="Scan cancelled")
                 return
