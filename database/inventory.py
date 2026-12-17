@@ -32,10 +32,10 @@ def sync_scan_inventory(scan_id: int) -> int:
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (asset["id"], scan_id, finding.get("host"), finding.get("port"), finding.get("protocol"), finding.get("service"), finding.get("product"), finding.get("version"), finding.get("cpe"), observed_at),
                 )
-            fingerprint = finding_fingerprint(finding)
+            fingerprint = f"{scan['owner_id']}:{finding_fingerprint(finding)}"
             record = connection.execute("SELECT * FROM finding_records WHERE fingerprint = ?", (fingerprint,)).fetchone()
             if not record:
-                connection.execute("INSERT INTO finding_records (fingerprint, title, cve_id) VALUES (?, ?, ?)", (fingerprint, finding.get("title", "Finding"), finding.get("cve_id") or None))
+                connection.execute("INSERT INTO finding_records (fingerprint, owner_id, title, cve_id) VALUES (?, ?, ?, ?)", (fingerprint, scan["owner_id"], finding.get("title", "Finding"), finding.get("cve_id") or None))
                 record = connection.execute("SELECT * FROM finding_records WHERE fingerprint = ?", (fingerprint,)).fetchone()
                 created += 1
             observation = connection.execute(
@@ -71,7 +71,7 @@ def sync_scan_inventory(scan_id: int) -> int:
         result = persist_risk_assessment(record_id, finding_id, inputs)
         if result.get("severity") == "critical" or inputs.kev is True:
             with get_connection() as connection:
-                recipients = [row[0] for row in connection.execute("SELECT id FROM users WHERE role IN ('administrator', 'security_analyst')")]
+                recipients = [row[0] for row in connection.execute("SELECT id FROM users WHERE role = 'administrator' OR (role = 'security_analyst' AND id = ?)", (scan["owner_id"],))]
             for recipient in recipients:
                 create_notification(recipient, "critical_finding" if result.get("severity") == "critical" else "kev_finding", "Priority finding detected", f"Finding record {record_id} requires review.", "finding", str(record_id))
     return created

@@ -22,8 +22,8 @@ def list_remediation_tasks(limit: int = 100, owner_id: int | None = None) -> lis
         query = "SELECT rt.*, fr.title FROM remediation_tasks rt JOIN finding_records fr ON fr.id = rt.finding_record_id"
         params: tuple[Any, ...] = ()
         if owner_id is not None:
-            query += " WHERE EXISTS (SELECT 1 FROM finding_observations fo JOIN scans s ON s.id = fo.scan_id WHERE fo.finding_record_id = rt.finding_record_id AND s.owner_id = ?)"
-            params = (owner_id,)
+            query += " WHERE rt.assignee_id = ? OR fr.owner_id = ?"
+            params = (owner_id, owner_id)
         query += " ORDER BY rt.due_at IS NULL, rt.due_at LIMIT ?"
         return [dict(row) for row in connection.execute(query, (*params, max(1, min(limit, 500))))]
 
@@ -44,7 +44,7 @@ def update_remediation(task_id: int, status: str, notes: str = "") -> None:
 
 def remediation_metrics(owner_id: int | None = None) -> dict[str, Any]:
     with get_connection() as connection:
-        filter_sql = "" if owner_id is None else " AND EXISTS (SELECT 1 FROM finding_observations fo JOIN scans s ON s.id = fo.scan_id WHERE fo.finding_record_id = remediation_tasks.finding_record_id AND s.owner_id = ?)"
-        params: tuple[Any, ...] = (_now(),) if owner_id is None else (_now(), owner_id)
+        filter_sql = "" if owner_id is None else " AND (assignee_id = ? OR finding_record_id IN (SELECT id FROM finding_records WHERE owner_id = ?))"
+        params: tuple[Any, ...] = (_now(),) if owner_id is None else (_now(), owner_id, owner_id)
         total, completed, overdue = connection.execute("SELECT COUNT(*), SUM(status = 'completed'), SUM(status IN ('open', 'in_progress') AND datetime(due_at) < datetime(?)) FROM remediation_tasks WHERE 1=1" + filter_sql, params).fetchone()
         return {"total": int(total or 0), "completed": int(completed or 0), "overdue": int(overdue or 0), "completion_rate": round((completed or 0) / total * 100, 2) if total else 0.0}

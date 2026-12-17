@@ -41,7 +41,7 @@ def test_upgrade_preserves_legacy_data_and_ignores_prefilled_versions(tmp_path, 
         assert "owner_id" in {row["name"] for row in connection.execute("PRAGMA table_info(assets)")}
         assert [row[0] for row in connection.execute(
             "SELECT version FROM schema_migrations ORDER BY version"
-        )] == list(range(1, 11))
+        )] == list(range(1, 12))
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
