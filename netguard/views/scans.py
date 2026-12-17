@@ -132,6 +132,14 @@ def retry_scan(scan_id: int):
     if source["status"] not in {"failed", "cancelled"}:
         return jsonify({"error": "Only failed or cancelled scans can be retried"}), 409
     user = current_user()
+    if source["mode"] not in {"quick", "deep"}:
+        return jsonify({"error": "Only assessment jobs can be retried"}), 409
+    scopes = list_scopes(None if user["role"] == "administrator" else user["id"])
+    try:
+        authorize_target(validate_target(source["target"]),
+                         [rule for rule in scopes if rule["id"] == source.get("scope_id")])
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 403
     new_scan_id = create_scan(source["target"], source["mode"], user["id"], source.get("scope_id"))
     audit_event(user["id"], "scan_retried", "scan", str(new_scan_id), "success", f"source_scan={scan_id}")
     return jsonify({"scan_id": new_scan_id, "status": "queued"}), 201

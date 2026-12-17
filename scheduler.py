@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import database
+from database.scopes import execution_scopes
 from scope import authorize_target
 
 
@@ -26,7 +27,7 @@ def run_due_schedules() -> int:
     for schedule in database.due_schedules():
         owner_id = int(schedule["owner_id"])
         try:
-            scope = authorize_target(schedule["target"], database.list_scopes(owner_id))
+            scope = authorize_target(schedule["target"], execution_scopes(owner_id))
             scan_id = database.create_scan(schedule["target"], schedule["mode"], owner_id, scope.get("id"))
             database.update_schedule_run(schedule["id"], next_execution(schedule["frequency"]), scan_id, "queued")
             database.audit_event(owner_id, "scheduled_scan_created", "schedule", str(schedule["id"]), "success", f"scan_id={scan_id}")

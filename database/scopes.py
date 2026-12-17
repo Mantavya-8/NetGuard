@@ -52,3 +52,11 @@ def update_scope(scope_id: int, owner_id: int, **values: Any) -> None:
 
 def scopes_for_user(user_id: int) -> list[dict[str, Any]]:
     return list_scopes(user_id)
+
+def execution_scopes(user_id: int) -> list[dict[str, Any]]:
+    from .users import get_user_by_id
+
+    user = get_user_by_id(user_id)
+    if not user or user["role"] not in {"administrator", "security_analyst"}:
+        raise ValueError("Account is no longer authorized for assessment")
+    return list_scopes(None if user["role"] == "administrator" else user_id)

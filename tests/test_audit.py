@@ -58,3 +58,13 @@ def test_sample_secret_rejected(tmp_path, monkeypatch):
     monkeypatch.setenv("NETGUARD_SECRET_KEY", "replace-with-a-random-secret-at-least-32-characters")
     with pytest.raises(ValueError):
         Settings.from_env(tmp_path)
+
+def test_demoted_schedule(test_app):
+    from scheduler import run_due_schedules
+
+    _, ids = test_app
+    db.create_schedule(ids["admin"], "fixture", "127.0.0.1", "quick", "daily", "2000-01-01")
+    db.update_user_role(ids["admin"], "viewer")
+    run_due_schedules()
+    assert not db.list_jobs()
+    assert db.list_audit_events()[0]["outcome"] == "denied"

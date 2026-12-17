@@ -11,7 +11,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from database import add_finding, get_scope, is_job_cancel_requested, update_scan
+from database.scopes import execution_scopes
+from database import add_finding, is_job_cancel_requested, update_scan
 from scope import authorize_target
 from vulnerability import parse_nmap_xml, parse_socket_finding
 from cve_matcher import enrich_findings
@@ -213,10 +214,12 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick", job_id: int
         # before work starts. Persistent job recovery belongs to Milestone 2.
         from database import get_connection
         with get_connection() as connection:
-            scan = connection.execute("SELECT scope_id FROM scans WHERE id = ?", (scan_id,)).fetchone()
+            scan = connection.execute("SELECT scope_id, owner_id FROM scans WHERE id = ?", (scan_id,)).fetchone()
             scope = connection.execute("SELECT * FROM authorized_scopes WHERE id = ?", (scan[0],)).fetchone() if scan and scan[0] else None
         if scope is None:
             raise ValueError("Scan has no valid authorized scope")
+        if not any(item["id"] == scope["id"] for item in execution_scopes(scan["owner_id"])):
+            raise ValueError("Scope is no longer authorized")
         approved: list[str] = []
         authorize_target(target, [dict(scope)], approved=approved)
         if len(approved) != 1:
