@@ -44,7 +44,7 @@ def test_stale_running_job_is_requeued(test_app):
     job = database.claim_next_job("dead-worker")
     assert job is not None
     with database.get_connection() as connection:
-        connection.execute("UPDATE scan_jobs SET heartbeat_at = ? WHERE id = ?", ("2020-01-01T00:00:00+00:00", job["id"]))
+        connection.execute("UPDATE scan_jobs SET heartbeat_at = ?, max_attempts = 2 WHERE id = ?", ("2020-01-01T00:00:00+00:00", job["id"]))
     assert database.recover_stale_jobs(1) == 1
     assert database.get_job_for_scan(scan_id)["state"] == "queued"
 

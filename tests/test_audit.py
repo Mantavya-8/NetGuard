@@ -114,3 +114,14 @@ def test_background_lock_recovery(monkeypatch, test_app):
     monkeypatch.setattr(scheduler, "run_due_schedules", locked)
     runner.run()
     assert len(attempts) == 2
+
+def test_stale_at_budget_is_terminal(test_app):
+    _, ids = test_app
+    scan = db.create_scan("127.0.0.1", "quick", ids["admin"], ids["scope"])
+    job = db.claim_next_job("lost")
+    assert db.recover_stale_jobs(180) == 0
+    with db.get_connection() as con:
+        con.execute("UPDATE scan_jobs SET heartbeat_at=NULL WHERE id=?", (job["id"],))
+    assert db.recover_stale_jobs(180) == 1
+    assert db.get_scan(scan)["status"] == "failed"
+    assert db.claim_next_job("replacement") is None

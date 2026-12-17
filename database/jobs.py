@@ -31,7 +31,7 @@ def claim_next_job(worker_id: str | None = None) -> dict[str, Any] | None:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             """SELECT * FROM scan_jobs
-               WHERE state = 'queued' AND cancel_requested = 0
+               WHERE state = 'queued' AND cancel_requested = 0 AND attempts < max_attempts
                  AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
                ORDER BY queued_at, id LIMIT 1""", (now,)
         ).fetchone()
@@ -133,7 +133,8 @@ def recover_stale_jobs(stale_after_seconds: int = 180) -> int:
     cutoff = datetime.now(timezone.utc).timestamp() - stale_after_seconds
     recovered = 0
     with get_connection() as connection:
-        rows = connection.execute("SELECT id, scan_id, heartbeat_at FROM scan_jobs WHERE state = 'running'").fetchall()
+        connection.execute("BEGIN IMMEDIATE")
+        rows = connection.execute("SELECT * FROM scan_jobs WHERE state = 'running'").fetchall()
         for row in rows:
             try:
                 heartbeat = datetime.fromisoformat(row["heartbeat_at"]).timestamp()
@@ -141,7 +142,21 @@ def recover_stale_jobs(stale_after_seconds: int = 180) -> int:
                 heartbeat = 0
             if heartbeat >= cutoff:
                 continue
-            connection.execute("UPDATE scan_jobs SET state = 'queued', worker_id = NULL, heartbeat_at = NULL, next_attempt_at = NULL, last_error = ? WHERE id = ?", ("Recovered stale worker job", row["id"]))
-            connection.execute("UPDATE scans SET status = 'queued', error = NULL WHERE id = ?", (row["scan_id"],))
+            state = "queued"
+            if row["cancel_requested"]:
+                state = "cancelled"
+            elif row["attempts"] >= row["max_attempts"]:
+                state = "failed"
+            end = None if state == "queued" else datetime.now(timezone.utc).isoformat(timespec="seconds")
+            message = "Worker lease expired"
+            connection.execute(
+                """UPDATE scan_jobs SET state=?, worker_id=NULL, heartbeat_at=NULL,
+                   next_attempt_at=NULL, finished_at=?, last_error=? WHERE id=?""",
+                (state, end, message, row["id"]),
+            )
+            connection.execute(
+                "UPDATE scans SET status=?, completed_at=?, error=? WHERE id=?",
+                (state, end, message if state == "failed" else None, row["scan_id"]),
+            )
             recovered += 1
     return recovered

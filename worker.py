@@ -46,12 +46,12 @@ class ScanWorker:
             self._thread.join(timeout=timeout)
 
     def run(self) -> None:
-        recover = True
+        next_recovery = 0.0
         while not self._stop.is_set():
             try:
-                if recover:
+                if time.monotonic() >= next_recovery:
                     recover_stale_jobs(self.stale_after_seconds)
-                    recover = False
+                    next_recovery = time.monotonic() + min(30, self.stale_after_seconds / 2)
                 job = claim_next_job(self.worker_id)
                 if job:
                     self._run_job(job)
