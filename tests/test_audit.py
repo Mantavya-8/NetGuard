@@ -181,3 +181,15 @@ def test_network_guard_is_installed(monkeypatch):
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: [])
     with pytest.raises(AssertionError, match="External operation"):
         socket.create_connection(("example.invalid", 80))
+
+def test_preflight_rejects_legacy_dependencies():
+    from pathlib import Path
+    import runpy
+
+    checker = Path("check_environment.py")
+    assert checker.exists(), "Missing offline environment validation"
+    check = runpy.run_path(str(checker))["problems"]
+    versions = {"Flask": "3.1.3", "pytest": "8.4.2", "defusedxml": "0.7.1", "waitress": "3.0.2"}
+    assert check(versions.get) == ["reportlab>=4.0,<5.0", "pytest>=9.0.3,<10.0"]
+    versions.update(reportlab="4.5.1", pytest="9.2.0")
+    assert check(versions.get) == []
