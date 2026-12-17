@@ -77,3 +77,14 @@ def test_offset_expiry():
     past = (datetime.now(local) - timedelta(hours=1)).isoformat()
     assert _scope_expired({"expires_at": past})
     assert _scope_expired({"expires_at": "invalid"})
+
+def test_reject_mixed_report(client, login_as):
+    import io
+    from conftest import csrf
+
+    login_as()
+    data = b"<report><result><host>127.0.0.1</host></result><result><host>192.0.2.2</host></result></report>"
+    response = client.post("/import", data={"csrf_token": csrf(client, "/dashboard"),
+                           "target": "127.0.0.1", "report": (io.BytesIO(data), "test.xml")})
+    assert response.status_code == 400
+    assert not db.list_scans()

@@ -28,7 +28,7 @@ from database import (
     compare_scans,
     audit_event,
 )
-from importers import parse_security_report
+from importers import parse_security_report, validate_inventory
 from report_generator import write_report
 from scope import authorize_target
 
@@ -79,7 +79,9 @@ def import_report():
         source, findings = parse_security_report(temp_path)
         target = validate_target(request.form.get("target", source))
         user = current_user()
-        authorize_target(target, list_scopes(None if user["role"] == "administrator" else user["id"]))
+        rules = list_scopes(None if user["role"] == "administrator" else user["id"])
+        selected = authorize_target(target, rules, resolve_dns=False)
+        validate_inventory(findings, [selected])
         import_scan(source, target, findings, user["id"])
         audit_event(user["id"], "scan_imported", "scan", None, "success", source)
     except (ValueError, OSError, RuntimeError) as error:

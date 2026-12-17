@@ -65,6 +65,8 @@ def parse_security_report(path: Path) -> tuple[str, list[dict[str, object]]]:
                 )
         return "Nessus import", findings
     findings = []
+    if root.tag not in {"report", "get_reports_response"}:
+        raise ValueError("Unsupported XML report format")
     for result in root.findall(".//result"):
         host = result.findtext("host") or "imported-host"
         port_text = result.findtext("port") or "0"
@@ -94,3 +96,29 @@ def parse_security_report(path: Path) -> tuple[str, list[dict[str, object]]]:
             }
         )
     return "OpenVAS import", findings
+
+def validate_inventory(findings: list[dict], scopes: list[dict]) -> None:
+    import json
+    import math
+
+    from scope import authorize_target
+
+    if not findings:
+        raise ValueError("The report contains no supported findings")
+    hosts: dict[int, set[str]] = {}
+    for finding in findings:
+        host = str(finding["host"]).strip()
+        if not host or "/" in host or host == "imported-host":
+            raise ValueError("Each finding requires one host")
+        rule = authorize_target(host, scopes, resolve_dns=False)
+        observed = hosts.setdefault(rule["id"], set())
+        observed.add(host.lower().rstrip("."))
+        if len(observed) > rule["max_targets"]:
+            raise ValueError("Report exceeds the scope host limit")
+        port = int(finding.get("port") or 0)
+        ports = json.loads(rule.get("approved_ports") or "[]")
+        if not 0 <= port <= 65535 or (ports and port not in ports):
+            raise ValueError("Report contains an unapproved port")
+        score = finding.get("cvss")
+        if score is not None and (not math.isfinite(score) or not 0 <= score <= 10):
+            raise ValueError("Invalid report score")
