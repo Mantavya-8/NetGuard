@@ -240,6 +240,7 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick", job_id: int
         findings: list[dict[str, object]] = []
         total_targets = max(len(targets), 1)
         for index, host in enumerate(targets, start=1):
+            authorize_target(host, [scope_data])
             if job_id is not None and is_job_cancel_requested(job_id):
                 update_scan(scan_id, status="cancelled", progress_message="Scan cancelled")
                 return

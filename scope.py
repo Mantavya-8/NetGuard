@@ -62,6 +62,19 @@ def _matches(scope: dict, target: str) -> bool:
     return False
 
 
+def _excluded(scope: dict, item: dict, target: str) -> bool:
+    kind = item.get("kind", scope["kind"])
+    value = normalize_scope(kind, item["value"])
+    if kind in {"ip", "cidr"}:
+        try:
+            network = ipaddress.ip_network(target, strict=False)
+        except ValueError:
+            return False
+        excluded = ipaddress.ip_network(value, strict=False)
+        return network.version == excluded.version and network.overlaps(excluded)
+    return _matches({**scope, "kind": kind, "value": value}, target)
+
+
 def authorize_target(target: str, scopes: list[dict], *, resolve_dns: bool = True) -> dict:
     target = target.strip()
     candidates = [target]
@@ -83,7 +96,7 @@ def authorize_target(target: str, scopes: list[dict], *, resolve_dns: bool = Tru
         if _scope_expired(scope):
             continue
         exclusions = json.loads(scope.get("exclusions") or "[]")
-        if any(_matches({**scope, "kind": item.get("kind", scope["kind"]), "value": normalize_scope(item.get("kind", scope["kind"]), item["value"])}, target) for item in exclusions):
+        if any(_excluded(scope, item, address) for item in exclusions for address in candidates):
             continue
         if not _matches(scope, target):
             continue
@@ -91,6 +104,11 @@ def authorize_target(target: str, scopes: list[dict], *, resolve_dns: bool = Tru
             raise ValueError("Target exceeds the authorized scope target-count limit")
         if ((target_network is not None and (target_network.is_private or target_network.is_loopback or target_network.is_link_local or BLOCKED_METADATA in target_network)) or any(_is_blocked_address(ipaddress.ip_address(address)) for address in candidates if _looks_like_ip(address))) and not scope.get("allow_private"):
             raise ValueError("Resolved target includes a private or link-local address and the scope does not explicitly allow it")
+        if target_network is not None and not scope.get("allow_private"):
+            if target_network.num_addresses > 65536:
+                raise ValueError("Range too large to validate safely")
+            if any(_is_blocked_address(address) for address in target_network):
+                raise ValueError("Range contains an unapproved private or local address")
         return scope
     raise ValueError("Target is not covered by an active authorized scope")
 

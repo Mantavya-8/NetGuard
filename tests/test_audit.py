@@ -19,3 +19,12 @@ def test_separate_owners(test_app):
     assert not db.finding_record_access(first, analyst, "security_analyst")
     assert not db.list_remediation_tasks(owner_id=analyst)
     assert len(db.list_finding_records()) == 2
+
+def test_scope_overlap():
+    from scope import authorize_target
+
+    rule = dict(kind="cidr", value="192.0.2.0/28", allow_private=True, max_targets=16,
+                exclusions='[{"kind":"cidr","value":"192.0.2.0/30"}]')
+    with pytest.raises(ValueError):
+        authorize_target(rule["value"], [rule], resolve_dns=False)
+    assert authorize_target("192.0.2.8/30", [rule]) == rule
