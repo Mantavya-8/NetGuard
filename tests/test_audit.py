@@ -125,3 +125,12 @@ def test_stale_at_budget_is_terminal(test_app):
     assert db.recover_stale_jobs(180) == 1
     assert db.get_scan(scan)["status"] == "failed"
     assert db.claim_next_job("replacement") is None
+
+def test_cancel_queue_and_late_write(test_app):
+    _, ids = test_app
+    sid = db.create_scan("127.0.0.1", "quick", ids["admin"], ids["scope"])
+    assert db.request_job_cancel(sid)
+    job = db.get_job_for_scan(sid)
+    assert job["state"] == "cancelled" and job["finished_at"]
+    db.finish_job(job["id"], "completed")
+    assert db.get_scan(sid)["status"] == "cancelled"

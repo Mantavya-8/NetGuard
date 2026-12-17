@@ -6,6 +6,7 @@ import hashlib
 from typing import Any
 
 from . import get_connection
+from .jobs import check_lease
 from ._time import _now
 
 
@@ -78,6 +79,7 @@ def finding_record_access(record_id: int, user_id: int, role: str) -> bool:
 def add_finding(scan_id: int, finding: dict[str, Any]) -> None:
     columns = ["scan_id", *finding.keys()]
     with get_connection() as connection:
+        check_lease(connection, scan_id)
         connection.execute(
             f"INSERT INTO findings ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
             (scan_id, *finding.values()),

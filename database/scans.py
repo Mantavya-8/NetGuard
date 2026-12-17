@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from . import get_connection
+from .jobs import check_lease
 from .jobs import finish_job, get_job_for_scan
 from .findings import add_finding
 from .inventory import sync_scan_inventory
@@ -33,6 +34,7 @@ def compare_scans(first_scan_id: int, second_scan_id: int) -> dict[str, Any]:
 def update_scan(scan_id: int, **values: Any) -> None:
     assignments = ", ".join(f"{key} = ?" for key in values)
     with get_connection() as connection:
+        check_lease(connection, scan_id)
         connection.execute(
             f"UPDATE scans SET {assignments} WHERE id = ?", (*values.values(), scan_id)
         )

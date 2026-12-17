@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
 
@@ -10,6 +11,22 @@ from . import get_connection
 
 
 JOB_STATES = {"queued", "running", "completed", "failed", "cancelled", "partially_completed"}
+
+
+lease: ContextVar[tuple[int, str, int] | None] = ContextVar("lease", default=None)
+
+
+def check_lease(connection, scan_id: int) -> None:
+    current = lease.get()
+    if current is None:
+        return
+    connection.execute("BEGIN IMMEDIATE")
+    row = connection.execute(
+        """SELECT 1 FROM scan_jobs WHERE scan_id=? AND id=? AND worker_id=? AND attempts=?
+           AND state='running' AND cancel_requested=0""", (scan_id, *current)
+    ).fetchone()
+    if not row:
+        raise RuntimeError("Job cancelled or lease expired")
 
 
 def get_job(job_id: int) -> dict[str, Any] | None:
@@ -54,18 +71,18 @@ def claim_next_job(worker_id: str | None = None) -> dict[str, Any] | None:
         return dict(claimed)
 
 
-def heartbeat_job(job_id: int) -> None:
+def heartbeat_job(job_id: int, worker_id: str | None = None) -> None:
     with get_connection() as connection:
         connection.execute(
-            "UPDATE scan_jobs SET heartbeat_at = ? WHERE id = ? AND state = 'running'",
-            (datetime.now(timezone.utc).isoformat(timespec="seconds"), job_id),
+            "UPDATE scan_jobs SET heartbeat_at = ? WHERE id = ? AND state = 'running' AND (? IS NULL OR worker_id=?)",
+            (datetime.now(timezone.utc).isoformat(timespec="seconds"), job_id, worker_id, worker_id),
         )
 
 
 def request_job_cancel(scan_id: int) -> bool:
     with get_connection() as connection:
         result = connection.execute(
-            "UPDATE scan_jobs SET cancel_requested = 1 WHERE scan_id = ? AND state IN ('queued', 'running')",
+            "UPDATE scan_jobs SET cancel_requested = 1, finished_at = CASE WHEN state='queued' THEN CURRENT_TIMESTAMP ELSE finished_at END, state=CASE WHEN state='queued' THEN 'cancelled' ELSE state END WHERE scan_id = ? AND state IN ('queued', 'running')",
             (scan_id,),
         )
         if result.rowcount:
@@ -87,9 +104,12 @@ def finish_job(job_id: int, state: str, error: str | None = None) -> None:
         raise ValueError("Invalid terminal job state")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with get_connection() as connection:
-        job = connection.execute("SELECT scan_id FROM scan_jobs WHERE id = ?", (job_id,)).fetchone()
-        if not job:
+        connection.execute("BEGIN IMMEDIATE")
+        job = connection.execute("SELECT * FROM scan_jobs WHERE id = ?", (job_id,)).fetchone()
+        if not job or job["state"] not in {"queued", "running"}:
             return
+        if job["cancel_requested"]:
+            state = "cancelled"
         connection.execute(
             "UPDATE scan_jobs SET state = ?, finished_at = ?, heartbeat_at = ?, last_error = ? WHERE id = ?",
             (state, now, now, error, job_id),
@@ -111,7 +131,7 @@ def requeue_job(job_id: int, error: str) -> bool:
         result = connection.execute(
             """UPDATE scan_jobs SET state = 'queued', worker_id = NULL,
                heartbeat_at = NULL, next_attempt_at = NULL, last_error = ?
-               WHERE id = ? AND state = 'running' AND attempts < max_attempts""",
+               WHERE id = ? AND state = 'running' AND cancel_requested=0 AND attempts < max_attempts""",
             (error, job_id),
         )
         if result.rowcount:
@@ -134,6 +154,8 @@ def recover_stale_jobs(stale_after_seconds: int = 180) -> int:
     recovered = 0
     with get_connection() as connection:
         connection.execute("BEGIN IMMEDIATE")
+        connection.execute("""UPDATE scan_jobs SET state='cancelled',finished_at=CURRENT_TIMESTAMP
+                              WHERE state='queued' AND cancel_requested=1""")
         rows = connection.execute("SELECT * FROM scan_jobs WHERE state = 'running'").fetchall()
         for row in rows:
             try:

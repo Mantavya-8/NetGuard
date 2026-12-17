@@ -18,6 +18,7 @@ from database import (
     sync_scan_inventory,
 )
 from scanner import execute_scan
+from database.jobs import get_job, lease, is_job_cancel_requested
 
 
 class ScanWorker:
@@ -67,6 +68,7 @@ class ScanWorker:
         result: dict[str, object] = {}
 
         def run_scan() -> None:
+            lease.set((job_id, self.worker_id, int(job["attempts"])))
             try:
                 scan = get_scan(scan_id)
                 if not scan:
@@ -83,24 +85,26 @@ class ScanWorker:
         started = time.monotonic()
         while task.is_alive() and not self._stop.is_set():
             try:
-                heartbeat_job(job_id)
+                heartbeat_job(job_id, self.worker_id)
             except sqlite3.Error:
                 logging.warning("Heartbeat deferred for job %s", job_id)
             task.join(timeout=1.0)
             if time.monotonic() - started >= timeout:
                 result["error"] = f"Scan exceeded {timeout} second timeout"
-                log_job(job_id, str(result["error"]), "error")
                 break
-        if task.is_alive():
-            # Scanner subprocesses have their own bounded timeouts. Marking the
-            # job failed prevents indefinite queue blocking; the daemon task is
-            # allowed to finish without keeping the process alive on Windows.
-            error = str(result.get("error", "Worker stopped"))
-            request_job_cancel(scan_id)
-            if not requeue_job(job_id, error):
-                finish_job(job_id, "failed", error)
+        current = get_job(job_id)
+        if not current or current["worker_id"] != self.worker_id or current["attempts"] != job["attempts"]:
+            task.join()
             return
+        if task.is_alive():
+            try:
+                request_job_cancel(scan_id)
+            finally:
+                task.join()
         scan = get_scan(scan_id)
+        if is_job_cancel_requested(job_id):
+            finish_job(job_id, "cancelled", str(result.get("error", "Cancelled")))
+            return
         if result.get("error"):
             error = str(result["error"])
             if not requeue_job(job_id, error):
