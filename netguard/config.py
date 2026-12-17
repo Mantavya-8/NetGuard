@@ -59,7 +59,9 @@ class Settings:
             raise ValueError("NETGUARD_ENV must be development, testing, or production")
         instance_path = base_dir / "instance"
         configured_key = os.environ.get("NETGUARD_SECRET_KEY", "").strip()
-        if environment == "production" and len(configured_key) < 32:
+        if environment == "production" and (
+            len(configured_key) < 32 or configured_key.lower().startswith("replace-with-")
+        ):
             raise ValueError("NETGUARD_SECRET_KEY must be set in production")
         secret_key = configured_key or _persistent_secret(instance_path)
         max_content_length = int(os.environ.get("NETGUARD_MAX_CONTENT_LENGTH", 8 * 1024 * 1024))

@@ -50,3 +50,11 @@ def test_destination_is_resolved_once(monkeypatch):
     ])
     assert result["error"]
     assert calls == ["example.test", ("93.184.216.34", 443), ("93.184.216.34", 443)]
+
+def test_sample_secret_rejected(tmp_path, monkeypatch):
+    from netguard.config import Settings
+
+    monkeypatch.setenv("NETGUARD_ENV", "production")
+    monkeypatch.setenv("NETGUARD_SECRET_KEY", "replace-with-a-random-secret-at-least-32-characters")
+    with pytest.raises(ValueError):
+        Settings.from_env(tmp_path)
