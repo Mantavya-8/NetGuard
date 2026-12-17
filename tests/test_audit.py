@@ -88,3 +88,29 @@ def test_reject_mixed_report(client, login_as):
                            "target": "127.0.0.1", "report": (io.BytesIO(data), "test.xml")})
     assert response.status_code == 400
     assert not db.list_scans()
+
+def test_background_lock_recovery(monkeypatch, test_app):
+    import sqlite3
+    import scheduler
+    import worker
+
+    w = worker.ScanWorker(poll_seconds=0)
+    runner = scheduler.ScheduleRunner(0)
+    attempts = []
+
+    def locked(*args):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        w._stop.set()
+        runner.stop()
+        return None
+
+    monkeypatch.setattr(worker, "claim_next_job", locked)
+    w.run()
+    assert len(attempts) == 2
+    attempts.clear()
+    runner = scheduler.ScheduleRunner(0)
+    monkeypatch.setattr(scheduler, "run_due_schedules", locked)
+    runner.run()
+    assert len(attempts) == 2

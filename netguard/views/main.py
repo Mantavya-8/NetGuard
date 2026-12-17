@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sqlite3
+
+from database import get_connection
 from flask import (
     Blueprint,
     abort,
@@ -25,7 +28,19 @@ def index():
 
 @blueprint.get("/healthz")
 def healthz():
-    return jsonify({"status": "ok", "database": "ok", "worker": current_app.extensions["scan_worker"].is_running()})
+    worker = current_app.extensions["scan_worker"]
+    scheduler = current_app.extensions["schedule_runner"]
+    active = bool(scheduler.thread and scheduler.thread.is_alive())
+    try:
+        with get_connection() as connection:
+            connection.execute("SELECT 1 FROM scans LIMIT 1").fetchone()
+        database_ok = True
+    except sqlite3.Error:
+        database_ok = False
+    expected = not (current_app.testing or current_app.config.get("DEMO_MODE"))
+    ok = database_ok and (not expected or (active and worker.is_running()))
+    return jsonify(status="ok" if ok else "degraded", database="ok" if database_ok else "unavailable",
+                   worker=worker.is_running(), scheduler=active), 200 if ok else 503
 
 
 @blueprint.get("/dashboard")

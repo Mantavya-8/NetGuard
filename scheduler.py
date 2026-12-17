@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import logging
+import sqlite3
+import threading
+
 import database
 from database.scopes import execution_scopes
 from scope import authorize_target
@@ -42,12 +46,17 @@ class ScheduleRunner:
     def __init__(self, interval_seconds: float = 30.0) -> None:
         self.interval_seconds = interval_seconds
         self._stop = False
+        self.thread: threading.Thread | None = None
 
     def stop(self) -> None:
         self._stop = True
 
     def run(self) -> None:
         import time
+        self.thread = threading.current_thread()
         while not self._stop:
-            run_due_schedules()
+            try:
+                run_due_schedules()
+            except sqlite3.Error as exc:
+                logging.warning("Scheduler database operation failed (%s)", type(exc).__name__)
             time.sleep(self.interval_seconds)
