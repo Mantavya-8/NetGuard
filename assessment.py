@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from http.client import HTTPConnection, HTTPException
 from urllib.parse import ParseResult, urlparse
 
+from redaction import origin, redact
 from scope import authorize_target
 
 
@@ -76,7 +77,7 @@ def assess_url(url: str, scopes: list[dict], timeout: float = 8.0) -> dict[str, 
         with connection.getresponse() as response:
             body = response.read(65536).decode("utf-8", errors="replace")
     except (HTTPException, OSError) as exc:
-        error = str(exc)
+        error = type(exc).__name__
     finally:
         connection.close()
     headers = {key.lower(): value for key, value in (response.headers.items() if response else [])}
@@ -84,7 +85,7 @@ def assess_url(url: str, scopes: list[dict], timeout: float = 8.0) -> dict[str, 
     if parsed.scheme == "https":
         findings.extend(_tls_findings(hostname, addresses[0], port))
     if error:
-        return {"url": url, "addresses": addresses, "status": None, "headers": {}, "findings": findings, "error": error}
+        return {"url": origin(url), "addresses": addresses, "status": None, "headers": {}, "findings": findings, "error": error}
     required = {"content-security-policy": "medium", "strict-transport-security": "medium", "x-content-type-options": "low", "x-frame-options": "low", "referrer-policy": "low"}
     for header, severity in required.items():
         if header not in headers:
@@ -96,7 +97,7 @@ def assess_url(url: str, scopes: list[dict], timeout: float = 8.0) -> dict[str, 
     for cookie in headers.get("set-cookie", "").split(","):
         lower = cookie.lower()
         if "secure" not in lower or "httponly" not in lower:
-            findings.append({"title": "Cookie missing security attribute", "severity": "low", "confidence": "possible", "evidence": cookie[:500]})
+            findings.append({"title": "Cookie missing security attribute", "severity": "low", "confidence": "possible", "evidence": "Cookie attributes incomplete"})
     if 300 <= getattr(response, "status", 0) < 400 and response.headers.get("location"):
-        findings.append({"title": "Redirect observed and not followed", "severity": "info", "confidence": "confirmed", "evidence": response.headers["location"][:500]})
-    return {"url": url, "addresses": addresses, "status": getattr(response, "status", None), "headers": headers, "body_sample": body[:1000], "findings": findings, "error": None}
+        findings.append({"title": "Redirect observed and not followed", "severity": "info", "confidence": "confirmed", "evidence": origin(response.headers["location"])})
+    return {"url": origin(url), "addresses": addresses, "status": getattr(response, "status", None), "headers": {key: redact(value) for key, value in headers.items() if key in required or key in {"server", "content-type"}}, "body_sample": redact(body[:1000]), "findings": findings, "error": None}

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+from redaction import safe_finding
 from . import get_connection
 from .jobs import check_lease
 from ._time import _now
@@ -88,6 +89,7 @@ def insert_finding(connection, scan_id: int, finding: dict[str, Any]) -> None:
                "title", "description", "evidence", "created_at"}
     if not finding.keys() <= allowed:
         raise ValueError("Unexpected finding field")
+    finding = safe_finding(finding)
     columns = ["scan_id", *finding]
     connection.execute(
         f"INSERT INTO findings ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",

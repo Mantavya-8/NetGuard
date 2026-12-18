@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import nullcontext
 
+from redaction import safe_finding
 from . import get_connection
 from ._time import _now
 from .assets import _get_or_create_asset
@@ -34,7 +35,7 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
         target = str(scan["target"])
         rows = connection.execute("SELECT * FROM findings WHERE scan_id = ?", (scan_id,)).fetchall()
         for row in rows:
-            finding = dict(row)
+            finding = safe_finding(dict(row))
             asset = _get_or_create_asset(connection, str(finding.get("host") or target), target, observed_at, scan["owner_id"])
             if finding.get("port"):
                 connection.execute(

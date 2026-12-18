@@ -208,3 +208,10 @@ def test_first_and_last_admin(tmp_path, monkeypatch):
     db.create_user_with_role("another", "fixture", "administrator")
     db.update_user_role(owner, "viewer")
     assert db.get_user("one")["role"] == "viewer"
+
+def test_private_audit_and_evidence(test_app):
+    db.audit_event(None, "url_assessment", "url", "https://user:SENSITIVE@example.test/?token=SENSITIVE", "denied")
+    assert "SENSITIVE" not in str(db.list_audit_events())
+    scan = db.create_scan("fixture")
+    db.add_finding(scan, {"title": "test", "evidence": "Authorization: Bearer SENSITIVE"})
+    assert "SENSITIVE" not in str(db.get_scan(scan))

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from redaction import safe_finding
 from . import get_connection
 from .jobs import check_lease
 from .findings import insert_finding
@@ -48,7 +49,7 @@ def get_scan(scan_id: int) -> dict[str, Any] | None:
             return None
         result = dict(scan)
         result["findings"] = [
-            dict(row)
+            safe_finding(dict(row))
             for row in connection.execute(
                 "SELECT * FROM findings WHERE scan_id = ? ORDER BY severity DESC, port",
                 (scan_id,),

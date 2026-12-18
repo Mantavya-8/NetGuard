@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
+from redaction import origin, redact
 from . import get_connection
 
 
 def audit_event(user_id: int | None, action: str, resource_type: str | None, resource_id: str | None, outcome: str, details: str = "") -> None:
+    if resource_type == "url":
+        resource_id = origin(resource_id or "")
+    details = redact(details)
     with get_connection() as connection:
         connection.execute("INSERT INTO audit_events (user_id, action, resource_type, resource_id, outcome, details) VALUES (?, ?, ?, ?, ?, ?)", (user_id, action, resource_type, resource_id, outcome, details[:4000]))
 
