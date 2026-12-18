@@ -8,6 +8,7 @@ import socket
 import subprocess
 import json
 import time
+from tempfile import TemporaryFile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -64,22 +65,30 @@ def _terminate_process(process: subprocess.Popen[str]) -> None:
 
 def _run_command(command: list[str], timeout: float, job_id: int | None = None) -> subprocess.CompletedProcess[str]:
     creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.name == "nt" else 0
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=creationflags)
-    started = time.monotonic()
-    try:
-        while process.poll() is None:
-            if job_id is not None and is_job_cancel_requested(job_id):
+    limit = 8 * 1024 * 1024
+    with TemporaryFile() as output, TemporaryFile() as errors:
+        process = subprocess.Popen(command, stdout=output, stderr=errors, creationflags=creationflags)
+        deadline = time.monotonic() + timeout
+        try:
+            while process.poll() is None:
+                if job_id is not None and is_job_cancel_requested(job_id):
+                    raise ScanCancelled("Scan cancelled")
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                if any(os.fstat(stream.fileno()).st_size > limit for stream in (output, errors)):
+                    raise RuntimeError("Assessment output limit exceeded")
+                time.sleep(0.2)
+            captured = []
+            for stream in (output, errors):
+                stream.seek(0)
+                data = stream.read(limit + 1)
+                if len(data) > limit:
+                    raise RuntimeError("Assessment output limit exceeded")
+                captured.append(data.decode("utf-8", errors="replace"))
+            return subprocess.CompletedProcess(command, process.returncode, *captured)
+        finally:
+            if process.poll() is None:
                 _terminate_process(process)
-                raise ScanCancelled("Scan cancelled")
-            if time.monotonic() - started >= timeout:
-                _terminate_process(process)
-                raise subprocess.TimeoutExpired(command, timeout)
-            time.sleep(0.2)
-        stdout, stderr = process.communicate()
-        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
-    finally:
-        if process.poll() is None:
-            _terminate_process(process)
 
 
 def validate_target(target: str) -> str:
@@ -154,7 +163,8 @@ def run_nmap(target: str, deep: bool = True, approved_ports: list[int] | None = 
                 parse_nmap_xml(vulnerability_scan.stdout, include_services=False)
             )
     except subprocess.TimeoutExpired:
-        pass
+        for item in services:
+            item["evidence"] = f"{item.get('evidence', '')} [Partial assessment: stage timed out]"
     return services
 
 

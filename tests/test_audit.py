@@ -215,3 +215,25 @@ def test_private_audit_and_evidence(test_app):
     scan = db.create_scan("fixture")
     db.add_finding(scan, {"title": "test", "evidence": "Authorization: Bearer SENSITIVE"})
     assert "SENSITIVE" not in str(db.get_scan(scan))
+
+def test_bounded_capture(monkeypatch):
+    import scanner
+    import subprocess
+
+    class Producer:
+        returncode = 0
+
+        def __init__(self, *args, stdout, **kwargs):
+            if stdout != subprocess.PIPE:
+                stdout.write(b"x" * (8 * 1024 * 1024 + 1))
+                stdout.flush()
+
+        def poll(self):
+            return 0
+
+        def communicate(self):
+            return "x" * (8 * 1024 * 1024 + 1), ""
+
+    monkeypatch.setattr(subprocess, "Popen", Producer)
+    with pytest.raises(RuntimeError, match="output limit"):
+        scanner._run_command(["fixture"], 1)
