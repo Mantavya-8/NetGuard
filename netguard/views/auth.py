@@ -12,6 +12,7 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+from database.users import bootstrap_admin, register_viewer
 from database import (
     create_user_with_role,
     get_user,
@@ -47,7 +48,7 @@ def setup():
             validate_password(password)
         except ValueError as error:
             return render_template("setup.html", error=str(error)), 400
-        create_user_with_role(username, generate_password_hash(password), "administrator")
+        bootstrap_admin(username, generate_password_hash(password))
         return redirect(url_for("auth.login"))
     return render_template("setup.html")
 
@@ -100,7 +101,8 @@ def register():
                 ),
                 409,
             )
-        create_user_with_role(username, generate_password_hash(password), "viewer")
+        if not register_viewer(username, generate_password_hash(password)):
+            return redirect(url_for("auth.setup"))
         return redirect(url_for("auth.login", registered="1"))
     return render_template("register.html")
 
@@ -137,5 +139,8 @@ def users():
 @role_required("administrator")
 def user_role(user_id: int):
     role = request.form.get("role", "")
-    update_user_role(user_id, role)
+    try:
+        update_user_role(user_id, role)
+    except ValueError as error:
+        return render_template("users.html", users=list_users(), error=str(error)), 400
     return redirect(url_for("auth.users"))

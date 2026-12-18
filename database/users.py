@@ -54,4 +54,32 @@ def update_user_role(user_id: int, role: str) -> None:
     if role not in {"administrator", "security_analyst", "viewer"}:
         raise ValueError("Invalid role")
     with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if role != "administrator" and not connection.execute(
+            "SELECT 1 FROM users WHERE role='administrator' AND id<>?", (user_id,)
+        ).fetchone():
+            raise ValueError("Keep at least one administrator")
         connection.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+
+
+def bootstrap_admin(username: str, password_hash: str) -> bool:
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if connection.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            return False
+        connection.execute(
+            "INSERT INTO users(username,password_hash,role) VALUES(?,?,'administrator')",
+            (username, password_hash),
+        )
+        return True
+
+def register_viewer(username: str, password_hash: str) -> bool:
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if not connection.execute("SELECT 1 FROM users WHERE role='administrator'").fetchone():
+            return False
+        connection.execute(
+            "INSERT INTO users(username,password_hash,role) VALUES(?,?,'viewer')",
+            (username, password_hash),
+        )
+        return True

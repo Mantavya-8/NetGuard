@@ -64,6 +64,7 @@ def test_demoted_schedule(test_app):
 
     _, ids = test_app
     db.create_schedule(ids["admin"], "fixture", "127.0.0.1", "quick", "daily", "2000-01-01")
+    db.create_user_with_role("other-admin", "unused", "administrator")
     db.update_user_role(ids["admin"], "viewer")
     run_due_schedules()
     assert not db.list_jobs()
@@ -193,3 +194,17 @@ def test_preflight_rejects_legacy_dependencies():
     assert check(versions.get) == ["reportlab>=4.0,<5.0", "pytest>=9.0.3,<10.0"]
     versions.update(reportlab="4.5.1", pytest="9.2.0")
     assert check(versions.get) == []
+
+def test_first_and_last_admin(tmp_path, monkeypatch):
+    from database import users
+
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "first.db")
+    db.init_db()
+    owner = db.create_user_with_role("one", "fixture", "administrator")
+    with pytest.raises(ValueError):
+        db.update_user_role(owner, "viewer")
+    assert users.bootstrap_admin("other", "fixture") is False
+    assert db.user_count() == 1
+    db.create_user_with_role("another", "fixture", "administrator")
+    db.update_user_role(owner, "viewer")
+    assert db.get_user("one")["role"] == "viewer"
