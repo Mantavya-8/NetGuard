@@ -1094,17 +1094,35 @@ dialog::backdrop {
     display: none;
   }
   .shell-header {
+    flex-wrap: wrap;
     gap: 5px;
     padding: 8px 10px;
   }
   .shell-tools {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
     gap: 5px;
   }
   .shell-search {
     min-width: 0;
   }
   .shell-user summary {
-    max-width: 76px;
+    max-width: 70px;
+  }
+}
+
+@media (max-width: 380px) {
+  .shell-header .button,
+  .shell-user summary {
+    padding-inline: 5px;
+  }
+  .shell-header .shell-user {
+    min-width: 0;
+    margin-left: auto;
+  }
+  .shell-header .user-menu {
+    max-width: calc(100vw - 24px);
   }
 }
 

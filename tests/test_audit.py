@@ -370,3 +370,9 @@ def test_oversized_pdf_page(client, login_as, test_app):
     assert response.status_code == 200
     assert response.data.startswith(b"%PDF")
     assert response.data.count(b"/Type /Page") > 2
+
+def test_compact_header_controls(client, login_as):
+    login_as()
+    page = client.get("/dashboard").get_data(as_text=True)
+    assert 'aria-label="Account menu for admin"' in page
+    assert 'aria-label="Notifications"' in page
