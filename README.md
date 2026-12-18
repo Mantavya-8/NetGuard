@@ -22,7 +22,7 @@ The demo uses a separate SQLite database with 36 fictional assessments across ni
 
 ![NetGuard demo showing the dashboard, asset inventory, findings, and remediation workspace](docs/screenshots/demo.gif)
 
-This 12-second walkthrough uses screenshots of the application populated with fictional data.
+This animated walkthrough tours the updated teal interface across the dashboard, asset inventory, findings, risk scoring, and remediation. It uses the read-only fictional demo dataset.
 
 ## What I built
 
