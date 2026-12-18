@@ -252,3 +252,19 @@ def test_once_schedule(client, login_as):
     assert scheduler.run_due_schedules() == 0
     assert db.list_schedules()[0]["enabled"] == 0
     assert len(db.list_jobs()) == 1
+
+def test_confidence_and_score_identity(monkeypatch):
+    import cve_matcher
+    from vulnerability import cvss_from_text, parse_nmap_xml
+
+    assert cvss_from_text("CVSS: 10.0") == 10
+    assert cvss_from_text("CVSS: 11.0") is None
+    assert cvss_from_text("CVSS:3.1/AV:N") is None
+    xml = ('<nmaprun><host><ports><port portid="80"><state state="open"/>'
+           '<script output="NOT VULNERABLE CVE-2020-1234"/></port></ports></host></nmaprun>')
+    record = parse_nmap_xml(xml, False)[0]
+    assert record["confidence"] != "confirmed"
+    record.update(cpe="fixture", cvss=0.0)
+    monkeypatch.setattr(cve_matcher, "match_cpe", lambda cpe: ("CVE-2020-4321", 9.9))
+    cve_matcher.enrich_findings([record])
+    assert (record["cvss"], record["cve_id"]) == (0, "CVE-2020-1234")

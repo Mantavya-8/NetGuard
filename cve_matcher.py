@@ -54,7 +54,12 @@ def enrich_findings(findings: list[dict[str, object]]) -> list[dict[str, object]
         cve_id, cvss = match_cpe(str(finding.get("cpe", "")))
         if not cve_id:
             continue
-        if finding.get("confidence") != "confirmed":
+        if finding.get("cve_id"):
+            if finding["cve_id"] == cve_id and finding.get("cvss") is None:
+                finding["cvss"] = cvss
+                finding["severity"] = severity_from_cvss(cvss)
+            continue
+        if finding.get("confidence") != "confirmed" and finding.get("cvss") is None:
             finding["cve_id"], finding["cvss"] = cve_id, cvss
             finding["severity"] = severity_from_cvss(cvss)
             finding["confidence"] = "possible"
@@ -69,6 +74,4 @@ def enrich_findings(findings: list[dict[str, object]]) -> list[dict[str, object]
             finding["recommendation"] = (
                 "Verify the exact package version, read the NVD advisory, and patch or mitigate if applicability is confirmed."
             )
-        elif not finding.get("cvss"):
-            finding["cvss"] = cvss
     return findings
