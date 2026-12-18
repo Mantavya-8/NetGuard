@@ -27,7 +27,11 @@ def vulnerability_status_api(record_id: int):
     if not finding_record_access(record_id, user["id"], user["role"]):
         abort(404)
     try:
-        set_finding_status(record_id, request.form.get("status", ""), user["id"], request.form.get("note", "")[:1000])
+        status = request.form.get("status", "")
+        note = request.form.get("note", "")[:1000].strip()
+        if status in {"risk_accepted", "false_positive"} and not note:
+            raise ValueError("Enter a justification for this status change.")
+        set_finding_status(record_id, status, user["id"], note)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     audit_event(user["id"], "finding_status_changed", "finding", str(record_id), "success", request.form.get("status", ""))

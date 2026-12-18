@@ -144,6 +144,7 @@
         );
         select.dataset.action = "finding-status";
         select.dataset.id = record.id;
+        select.dataset.saved = record.current_status;
         lifecycle.appendChild(select);
       } else lifecycle.textContent = "Read-only";
       row.appendChild(lifecycle);
@@ -291,6 +292,7 @@
         );
         select.dataset.action = "remediation-status";
         select.dataset.id = item.id;
+        select.dataset.saved = item.status;
         actions.appendChild(select);
       }
       row.appendChild(actions);
@@ -374,12 +376,22 @@
         control.dataset.action === "finding-status"
           ? `/api/vulnerabilities/${control.dataset.id}/status`
           : `/api/remediation/${control.dataset.id}`;
-      await request(endpoint, {
-        method: "POST",
-        body: new URLSearchParams({ status: control.value }),
-      });
+      const body = new URLSearchParams({ status: control.value });
+      if (control.dataset.action === "finding-status" &&
+          ["risk_accepted", "false_positive"].includes(control.value)) {
+        const note = window.prompt("Why is this status appropriate?")?.trim();
+        if (!note) {
+          control.value = control.dataset.saved;
+          showError("A justification is required. No change was saved.");
+          return;
+        }
+        body.set("note", note);
+      }
+      await request(endpoint, { method: "POST", body });
+      control.dataset.saved = control.value;
       await load();
     } catch (error) {
+      control.value = control.dataset.saved;
       showError(error.message);
     }
   });
@@ -410,7 +422,7 @@
       return;
     }
     if (action === "prefill-remediation")
-      return (window.location.href = "/workspace/remediation");
+      return (window.location.href = "/workspace/remediation?finding_record_id=" + encodeURIComponent(control.dataset.id));
     try {
       if (action === "cancel-scan")
         await request(`/api/scans/${control.dataset.id}/cancel`, {

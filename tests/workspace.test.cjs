@@ -37,3 +37,16 @@ test("finding filter preserves limit and status", () => {
     assert.equal(query.get("status"), state || null);
   }
 });
+
+// JS exercise the request and failed selection state, without a live backend.
+test("justification, rejected state and assignment link", async () => {
+  const {calls, listeners, location} = workspace("", "");
+  const field = {value: "false_positive", dataset: {action:"finding-status", id: "7", saved:"open"}};
+  const event = {target: {closest: () => field}};
+  await listeners.change(event);
+  assert.equal(calls[0].options.body.get("note"), "reviewed");
+  assert.equal(field.value, "open");
+  field.dataset.action = "prefill-remediation";
+  await listeners.click(event);
+  assert.equal(location.href, "/workspace/remediation?finding_record_id=7");
+});

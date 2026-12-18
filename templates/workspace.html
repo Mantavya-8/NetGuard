@@ -35,7 +35,7 @@
   <section class="table-wrap"><table><thead><tr><th>Time</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Details</th></tr></thead><tbody data-table="audit"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></section>
   {% elif view == 'remediation' %}
   <section class="stats" data-remediation-metrics><div><small>TOTAL TASKS</small><b>—</b></div><div><small>COMPLETED</small><b>—</b></div><div><small>OVERDUE</small><b>—</b></div></section>
-  <section class="panel"><form class="form-grid" data-action="remediation-create"><label>Finding record ID<input name="finding_record_id" type="number" min="1" required /></label><label>Assignee user ID<input name="assignee_id" type="number" min="1" /></label><label>Due date<input name="due_at" type="datetime-local" /></label><label>Notes<textarea name="notes" maxlength="4000"></textarea></label><button class="button" type="submit">Create task</button></form></section>
+  <section class="panel"><form class="form-grid" data-action="remediation-create"><label>Finding record ID<input name="finding_record_id" value="{{ request.args.get('finding_record_id', '') }}" type="number" min="1" required /></label><label>Assignee user ID<input name="assignee_id" type="number" min="1" /></label><label>Due date<input name="due_at" type="datetime-local" /></label><label>Notes<textarea name="notes" maxlength="4000"></textarea></label><button class="button" type="submit">Create task</button></form></section>
   <section class="table-wrap"><table><thead><tr><th>Finding</th><th>Status</th><th>Due</th><th>Assignee</th><th>Notes</th><th>Update</th></tr></thead><tbody data-table="remediation"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody></table></section>
   {% endif %}
 </main>
