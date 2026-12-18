@@ -353,3 +353,10 @@ def test_cookie_boundaries(monkeypatch):
     response.headers.add_header("Set-Cookie", "b=securehttponly")
     assert len(warnings()) == 1
     assert "secret" not in str(warnings())
+
+def test_csv_control_prefixes():
+    from exports import safe_csv_value
+
+    for value in ("  =1", "\t+1", "\r@name", "\n-2", "\ufeff=1"):
+        assert safe_csv_value(value) == "'" + value
+    assert safe_csv_value("ordinary\nvalue") == "ordinary\nvalue"

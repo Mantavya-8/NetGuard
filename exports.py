@@ -8,7 +8,9 @@ from typing import Any
 
 def safe_csv_value(value: Any) -> str:
     text = "" if value is None else str(value)
-    return "'" + text if text.startswith(("=", "+", "-", "@")) else text
+    stripped = text.lstrip(" \t\r\n\v\f\ufeff\u00a0").lstrip()
+    unsafe = text.startswith(("\t", "\r", "\n")) or stripped.startswith(("=", "+", "-", "@"))
+    return "'" + text if unsafe else text
 
 
 def findings_csv(findings: list[dict[str, Any]]) -> str:
