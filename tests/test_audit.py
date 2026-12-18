@@ -376,3 +376,10 @@ def test_compact_header_controls(client, login_as):
     page = client.get("/dashboard").get_data(as_text=True)
     assert 'aria-label="Account menu for admin"' in page
     assert 'aria-label="Notifications"' in page
+
+def test_read_only_actions(client, login_as):
+    login_as("viewer", "Viewer-password-123")
+    for view, action in [("assets", "asset-update"), ("remediation", "remediation-create")]:
+        page = client.get("/workspace/" + view)
+        assert page.status_code == 200
+        assert action.encode() not in page.data

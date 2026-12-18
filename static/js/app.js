@@ -88,7 +88,8 @@
       try {
         tags = JSON.parse(asset.tags || "[]").join(", ");
       } catch (_) {}
-      actions.appendChild(
+      if (root.dataset.role === "viewer") actions.textContent = "Read-only";
+      else actions.appendChild(
         button("Edit", "edit-asset", asset.id, {
           name: asset.display_name || "",
           owner: asset.owner || "",
@@ -145,6 +146,7 @@
         select.dataset.action = "finding-status";
         select.dataset.id = record.id;
         select.dataset.saved = record.current_status;
+        select.setAttribute("aria-label", "Status of " + record.title);
         lifecycle.appendChild(select);
       } else lifecycle.textContent = "Read-only";
       row.appendChild(lifecycle);
@@ -170,9 +172,9 @@
       cell(row, `${job.attempts}/${job.max_attempts}`);
       cell(row, job.state === "running" ? "Running" : job.last_error || "—");
       const actions = document.createElement("td");
-      if (["queued", "running"].includes(job.state))
+      if (root.dataset.role !== "viewer" && ["queued", "running"].includes(job.state))
         actions.appendChild(button("Cancel", "cancel-scan", job.scan_id));
-      if (["failed", "cancelled"].includes(job.state))
+      if (root.dataset.role !== "viewer" && ["failed", "cancelled"].includes(job.state))
         actions.appendChild(button("Retry", "retry-scan", job.scan_id));
       row.appendChild(actions);
       body.appendChild(row);
@@ -293,6 +295,7 @@
         select.dataset.action = "remediation-status";
         select.dataset.id = item.id;
         select.dataset.saved = item.status;
+        select.setAttribute("aria-label", "Remediation status for " + item.title);
         actions.appendChild(select);
       }
       row.appendChild(actions);
