@@ -50,3 +50,21 @@ test("justification, rejected state and assignment link", async () => {
   await listeners.click(event);
   assert.equal(location.href, "/workspace/remediation?finding_record_id=7");
 });
+
+// JS verify computed luminance of the two palettes.
+test("field borders reach 3:1 against their surface", () => {
+  const css = readFileSync("static/css/app.css", "utf8");
+  const themes = [...css.matchAll(/:root[^{]*\{([^}]+)\}/g)];
+  assert.ok(themes.length >= 2);
+  for (const [, theme] of themes) {
+    const lum = name => {
+      const color = theme.match(new RegExp("--"+name+":\\s*#([a-f0-9]{3,6});", "i"))[1];
+      const hex = color.length === 3 ? [...color].map(c => c+c).join("") : color;
+      return hex.match(/../g).map(x => parseInt(x,16)/255)
+        .map(x => x <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4)
+        .reduce((a,b,i) => a+b*[.2126,.7152,.0722][i],.05);
+    };
+    const ratio = lum("control-line")/lum("surface");
+    assert.ok(Math.max(ratio, 1/ratio) >= 3);
+  }
+});
