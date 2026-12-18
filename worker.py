@@ -76,8 +76,9 @@ class ScanWorker:
                     return
                 execute_scan(scan_id, str(scan["target"]), str(scan["mode"]), job_id=job_id)
             except Exception as error:  # keep the worker alive if a scanner adapter fails unexpectedly
-                result["error"] = str(error)
-                log_job(job_id, str(error), "error")
+                result["error"] = f"Job interrupted ({type(error).__name__})"
+                logging.error("Job %s failed (%s)", job_id, type(error).__name__)
+                log_job(job_id, str(result["error"]), "error")
 
         task = threading.Thread(target=run_scan, name=f"netguard-job-{job_id}", daemon=True)
         task.start()

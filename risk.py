@@ -11,6 +11,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import database
+from vulnerability import cvss_metric
 
 
 DEFAULT_WEIGHTS = {"cvss": 35.0, "epss": 25.0, "criticality": 20.0, "kev": 15.0, "exposure": 5.0}
@@ -99,16 +100,17 @@ def refresh_cve(cve_id: str) -> dict[str, object] | None:
     if key := os.environ.get("NVD_API_KEY"):
         headers["apiKey"] = key
     payload = _json_request(f"https://services.nvd.nist.gov/rest/json/cves/2.0?cveId={quote(cve_id)}", headers)
-    vulnerability = (payload.get("vulnerabilities") or [{}])[0].get("cve", {})
-    if not vulnerability:
+    entries = payload.get("vulnerabilities")
+    if not isinstance(entries, list) or not entries or not isinstance(entries[0], dict):
         return None
-    metrics = vulnerability.get("metrics", {})
-    metric = next((items[0] for name in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2") if (items := metrics.get(name))), {})
-    cvss_data = metric.get("cvssData", {})
-    descriptions = vulnerability.get("descriptions", [])
+    vulnerability = entries[0].get("cve")
+    if not isinstance(vulnerability, dict) or vulnerability.get("id") != cve_id:
+        return None
+    cvss_data = cvss_metric(vulnerability.get("metrics"))
+    descriptions = [row for row in (vulnerability.get("descriptions") or []) if isinstance(row, dict)]
     description = next((item.get("value") for item in descriptions if item.get("lang") == "en"), "")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    result = {"cve_id": cve_id, "description": description, "cvss": cvss_data.get("baseScore"), "cvss_vector": cvss_data.get("vectorString"), "cwe": ",".join(item.get("value", "") for item in vulnerability.get("weaknesses", [{}])[0].get("description", [])), "affected_products": [], "references": [item.get("url") for item in vulnerability.get("references", []) if item.get("url")], "published_at": vulnerability.get("published"), "modified_at": vulnerability.get("lastModified"), "fetched_at": now}
+    result = {"cve_id": cve_id, "description": description, "cvss": cvss_data.get("baseScore"), "cvss_vector": cvss_data.get("vectorString"), "cwe": ",".join(item.get("value", "") for weakness in (vulnerability.get("weaknesses") or []) if isinstance(weakness, dict) for item in (weakness.get("description") or []) if isinstance(item, dict) and isinstance(item.get("value"), str)), "affected_products": [], "references": [item.get("url") for item in (vulnerability.get("references") or []) if isinstance(item, dict) and item.get("url")], "published_at": vulnerability.get("published"), "modified_at": vulnerability.get("lastModified"), "fetched_at": now}
     with database.get_connection() as connection:
         connection.execute("INSERT OR REPLACE INTO cve_intelligence (cve_id, description, cvss, cvss_vector, cwe, affected_products, references_json, published_at, modified_at, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (result["cve_id"], result["description"], result["cvss"], result["cvss_vector"], result["cwe"], "[]", json.dumps(result["references"]), result["published_at"], result["modified_at"], now))
     return result
@@ -116,8 +118,9 @@ def refresh_cve(cve_id: str) -> dict[str, object] | None:
 
 def refresh_epss(cve_id: str) -> dict[str, object] | None:
     payload = _json_request(f"https://api.first.org/data/v1/epss?cve={quote(cve_id.upper())}")
-    item = (payload.get("data") or [None])[0]
-    if not item:
+    entries = payload.get("data")
+    item = entries[0] if isinstance(entries, list) and entries else None
+    if not isinstance(item, dict) or item.get("cve") != cve_id.upper():
         return None
     try:
         score, percentile = float(item["epss"]), float(item["percentile"])
@@ -139,6 +142,8 @@ def refresh_kev_catalog() -> int:
     count = 0
     with database.get_connection() as connection:
         for item in vulnerabilities:
+            if not isinstance(item, dict):
+                continue
             cve_id = str(item.get("cveID", "")).upper()
             if not cve_id:
                 continue

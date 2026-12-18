@@ -415,3 +415,16 @@ def test_queue_filter_and_asset_validation(test_app, client, login_as):
     token = csrf(client, "/dashboard")
     for value in ("no", "0", "6"):
         assert client.post(f"/api/assets/{asset}", data={"criticality": value, "csrf_token": token}).status_code == 400
+
+def test_invalid_feed_metrics(test_app, monkeypatch):
+    import risk
+    import cve_matcher
+
+    entry = {"cve": {"id": "CVE-2020-1234", "metrics": {
+        "cvssMetricV31": [{"cvssData": {"baseScore": 99}}],
+        "cvssMetricV30": [{"cvssData": {"baseScore": 0}}],
+    }, "weaknesses": []}}
+    monkeypatch.setattr(risk, "_json_request", lambda *a: {"vulnerabilities": [entry]})
+    assert cve_matcher._score(entry) == 0
+    assert risk.refresh_cve("CVE-2020-1234")["cvss"] == 0
+    assert risk.refresh_cve("CVE-2020-4321") is None

@@ -3,6 +3,8 @@ from __future__ import annotations
 import ipaddress
 import os
 import shutil
+import logging
+import sqlite3
 import signal
 import socket
 import subprocess
@@ -292,12 +294,13 @@ def execute_scan(scan_id: int, raw_target: str, mode: str = "quick", job_id: int
         )
     except ScanCancelled:
         update_scan(scan_id, status="cancelled", progress=100, progress_message="Scan cancelled", completed_at=now())
-    except Exception as error:
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError, sqlite3.Error) as error:
+        logging.warning("Assessment %s failed (%s)", scan_id, type(error).__name__)
         update_scan(
             scan_id,
             status="failed",
             progress=100,
             progress_message="Scan failed",
             completed_at=now(),
-            error=str(error),
+            error=f"Assessment failed ({type(error).__name__}). Review the job and authorization.",
         )

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from vulnerability import severity_from_cvss
+from vulnerability import cvss_metric, severity_from_cvss
 import database
 
 
@@ -17,11 +17,7 @@ lookup_state = ContextVar('lookup_state', default='absent')
 
 
 def _score(vulnerability: dict) -> float | None:
-    metrics = vulnerability.get("cve", {}).get("metrics", {})
-    for key in ("cvssMetricV31", "cvssMetricV30", "cvssMetricV2"):
-        if metrics.get(key):
-            return metrics[key][0].get("cvssData", {}).get("baseScore")
-    return None
+    return cvss_metric(vulnerability["cve"].get("metrics")).get("baseScore")
 
 
 def match_cpe(cpe: str) -> tuple[str | None, float | None]:
@@ -56,6 +52,9 @@ def match_cpe(cpe: str) -> tuple[str | None, float | None]:
         return None, None
     lookup_state.set("fresh")
     cve = ranked[0].get("cve", {}).get("id")
+    if not isinstance(cve, str) or not cve.startswith("CVE-"):
+        lookup_state.set("unavailable")
+        return None, None
     score = _score(ranked[0])
     with database.get_connection() as connection:
         connection.execute("INSERT OR REPLACE INTO cpe_intelligence_cache (cpe, cve_id, cvss, fetched_at) VALUES (?, ?, ?, ?)", (cpe, cve, score, datetime.now(timezone.utc).isoformat(timespec="seconds")))
