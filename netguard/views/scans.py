@@ -29,7 +29,7 @@ from database import (
     audit_event,
 )
 from importers import parse_security_report, validate_inventory
-from report_generator import write_report
+from report_generator import download_report
 from scope import authorize_target
 
 from scanner import validate_target
@@ -200,7 +200,8 @@ def report(scan_id: int):
     if scan_data is None or not can_access_scan(scan_data):
         abort(404)
     return send_file(
-        write_report(scan_data, Path(current_app.root_path) / "reports"),
+        download_report(scan_data),
+        mimetype="application/pdf",
         as_attachment=True,
         download_name=f"scan-{scan_id}.pdf",
     )

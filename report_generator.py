@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from io import BytesIO
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
@@ -12,9 +13,21 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 def write_report(scan: dict, reports_dir: Path) -> Path:
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / f"scan-{scan['id']}.pdf"
+    _build_report(scan, str(path))
+    return path
+
+
+def download_report(scan: dict) -> BytesIO:
+    output = BytesIO()
+    _build_report(scan, output)
+    output.seek(0)
+    return output
+
+
+def _build_report(scan: dict, output: str | BytesIO) -> None:
     styles = getSampleStyleSheet()
     document = SimpleDocTemplate(
-        str(path),
+        output,
         pagesize=landscape(A4),
         rightMargin=24,
         leftMargin=24,
@@ -24,7 +37,7 @@ def write_report(scan: dict, reports_dir: Path) -> Path:
     story = [
         Paragraph("Network Vulnerability Assessment", styles["Title"]),
         Paragraph(
-            f"Target: {scan['target']} | Status: {scan['status']}", styles["Normal"]
+            f"Target: {escape(str(scan['target']))} | Status: {escape(str(scan['status']))}", styles["Normal"]
         ),
         Spacer(1, 16),
     ]
@@ -57,9 +70,12 @@ def write_report(scan: dict, reports_dir: Path) -> Path:
                 Paragraph(finding_text, styles["BodyText"]),
             ]
         )
+    for row in rows[1:]:
+        row[:-1] = [Paragraph(escape(value), styles["Normal"]) for value in row[:-1]]
     table = Table(
         rows,
         repeatRows=1,
+        splitInRow=1,
         colWidths=[
             1.2 * inch,
             0.5 * inch,
@@ -89,4 +105,3 @@ def write_report(scan: dict, reports_dir: Path) -> Path:
     )
     story.append(table)
     document.build(story)
-    return path

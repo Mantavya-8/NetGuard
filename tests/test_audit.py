@@ -360,3 +360,13 @@ def test_csv_control_prefixes():
     for value in ("  =1", "\t+1", "\r@name", "\n-2", "\ufeff=1"):
         assert safe_csv_value(value) == "'" + value
     assert safe_csv_value("ordinary\nvalue") == "ordinary\nvalue"
+
+def test_oversized_pdf_page(client, login_as, test_app):
+    _, ids = test_app
+    sid = db.create_scan("fixture", "quick", ids["admin"])
+    db.add_finding(sid, {"title": "Report", "description": "synthetic description " * 1300})
+    login_as()
+    response = client.get(f"/reports/{sid}")
+    assert response.status_code == 200
+    assert response.data.startswith(b"%PDF")
+    assert response.data.count(b"/Type /Page") > 2
