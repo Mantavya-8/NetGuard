@@ -106,8 +106,9 @@
     const status =
       document.querySelector('[data-action="vulnerability-filter"] select')
         ?.value || "";
-    const suffix = status ? `?status=${encodeURIComponent(status)}` : "";
-    const records = await request(`/api/vulnerabilities?limit=200${suffix}`);
+    const params = new URLSearchParams({ limit: "200" });
+    if (status) params.set("status", status);
+    const records = await request(`/api/vulnerabilities?${params}`);
     const body = empty(
       "vulnerabilities",
       6,
