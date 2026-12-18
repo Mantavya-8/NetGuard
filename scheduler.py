@@ -8,6 +8,7 @@ import threading
 
 import database
 from database.scopes import execution_scopes
+from database.schedules import record_occurrence
 from scope import authorize_target
 
 
@@ -32,11 +33,12 @@ def run_due_schedules() -> int:
         owner_id = int(schedule["owner_id"])
         try:
             scope = authorize_target(schedule["target"], execution_scopes(owner_id))
-            scan_id = database.create_scan(schedule["target"], schedule["mode"], owner_id, scope.get("id"))
-            database.update_schedule_run(schedule["id"], next_execution(schedule["frequency"]), scan_id, "queued")
+            scan_id = record_occurrence(schedule, next_execution(schedule["frequency"]), scope["id"])
+            if scan_id is None:
+                continue
             database.audit_event(owner_id, "scheduled_scan_created", "schedule", str(schedule["id"]), "success", f"scan_id={scan_id}")
         except (ValueError, TypeError) as error:
-            database.update_schedule_run(schedule["id"], next_execution(schedule["frequency"]), None, "rejected")
+            record_occurrence(schedule, None, None)
             database.audit_event(owner_id, "scheduled_scan_rejected", "schedule", str(schedule["id"]), "denied", str(error))
         executed += 1
     return executed

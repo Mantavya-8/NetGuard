@@ -29,5 +29,5 @@ def schedules_api():
         schedule_id = create_schedule(user["id"], request.form.get("name", "Scheduled scan"), target, request.form.get("mode", "quick"), frequency, next_run)
         audit_event(user["id"], "schedule_created", "schedule", str(schedule_id), "success", f"scope_id={scope.get('id')}")
         return jsonify({"id": schedule_id}), 201
-    except (ValueError, TypeError) as error:
+    except (ValueError, TypeError, OverflowError) as error:
         return jsonify({"error": str(error)}), 400

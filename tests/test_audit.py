@@ -237,3 +237,18 @@ def test_bounded_capture(monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", Producer)
     with pytest.raises(RuntimeError, match="output limit"):
         scanner._run_command(["fixture"], 1)
+
+def test_once_schedule(client, login_as):
+    import scheduler
+    from conftest import csrf
+
+    login_as()
+    data = {"frequency": "once", "target": "127.0.0.1", "csrf_token": csrf(client, "/dashboard")}
+    assert client.post("/api/schedules", data=data).status_code == 400
+    data["next_run_at"] = "2001-01-01T06:00:00+05:30"
+    assert client.post("/api/schedules", data=data).status_code == 201
+    assert db.list_schedules()[0]["next_run_at"] == "2001-01-01T00:30:00+00:00"
+    assert scheduler.run_due_schedules() == 1
+    assert scheduler.run_due_schedules() == 0
+    assert db.list_schedules()[0]["enabled"] == 0
+    assert len(db.list_jobs()) == 1
