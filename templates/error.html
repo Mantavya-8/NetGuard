@@ -3,5 +3,5 @@
 {% block title %}NetGuard error{% endblock %}
 
 {% block content %}
-<main class="page"><p class="eyebrow">NETGUARD</p><h1>Request could not be completed</h1><div class="alert">{{ error }}</div><a class="button" href="{{ url_for('main.dashboard') if session.get('user_id') else url_for('auth.login') }}">Continue</a></main>
+<main class="page"><p class="eyebrow">NETGUARD</p><h1>Request could not be <span class="title-keyword">completed</span></h1><div class="alert">{{ error }}</div><a class="button" href="{{ url_for('main.dashboard') if session.get('user_id') else url_for('auth.login') }}">Continue</a></main>
 {% endblock %}

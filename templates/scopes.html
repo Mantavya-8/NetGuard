@@ -7,7 +7,7 @@
 {% block workspace_content %}
 <main class="page">
   <p class="eyebrow">ADMINISTRATOR CONTROL</p>
-  <h1>Authorized scopes</h1>
+  <h1>Authorized <span class="title-keyword">scopes</span></h1>
   {% if error %}<div class="alert">{{ error }}</div>{% endif %}
   <form method="post" class="scan-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />

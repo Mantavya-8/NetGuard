@@ -32,12 +32,17 @@ This 12-second walkthrough uses screenshots of the application populated with fi
 
 ## Screenshots
 
-| Dashboard | Finding lifecycle |
-| --- | --- |
-| [![Summary dashboard](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Finding lifecycle workspace](docs/screenshots/vulnerabilities-workspace.png)](docs/screenshots/vulnerabilities-workspace.png) |
-| Review the overall assessment posture. | Review evidence and track each finding’s status. |
+The updated teal interface below uses the read-only fictional demo dataset.
 
-[Asset inventory](docs/screenshots/assets-workspace.png) · [Risk scoring](docs/screenshots/risk-workspace.png) · [Remediation and SLAs](docs/screenshots/remediation-workspace.png) · [More screenshots](docs/screenshots)
+[![Security dashboard](docs/screenshots/teal-ui/dashboard.png)](docs/screenshots/teal-ui/dashboard.png)
+
+| Asset inventory | Finding lifecycle |
+| --- | --- |
+| [![Asset inventory](docs/screenshots/teal-ui/assets.png)](docs/screenshots/teal-ui/assets.png) | [![Finding lifecycle](docs/screenshots/teal-ui/findings.png)](docs/screenshots/teal-ui/findings.png) |
+| Risk scoring | Remediation and SLAs |
+| [![Risk scoring](docs/screenshots/teal-ui/risk.png)](docs/screenshots/teal-ui/risk.png) | [![Remediation and SLAs](docs/screenshots/teal-ui/remediation.png)](docs/screenshots/teal-ui/remediation.png) |
+
+[More screenshots](docs/screenshots)
 
 ## Architecture
 

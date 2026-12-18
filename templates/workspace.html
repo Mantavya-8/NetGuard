@@ -7,8 +7,8 @@
 {% block workspace_content %}
 {% set writable = not config.DEMO_MODE and user.role in ('administrator', 'security_analyst') %}
 <main class="page workspace" data-view="{{ view }}">
-  <div class="heading">
-    <div><p class="eyebrow">NETGUARD 2.1 WORKSPACE</p><h1>{{ view_label }}</h1><p class="muted">Role-aware operational controls for authorized assessment data.</p></div>
+  <div class="heading page-hero">
+    <div><p class="eyebrow">NETGUARD 2.1 WORKSPACE</p><h1>{% if ' ' in view_label %}{{ view_label.rsplit(' ', 1)[0] }} {% endif %}<span class="title-keyword">{{ view_label.rsplit(' ', 1)[-1] }}</span></h1><p class="muted">Role-aware operational controls for authorized assessment data.</p></div>
     {% if view in ['assets', 'vulnerabilities', 'risk', 'remediation'] %}<button class="button secondary" type="button" data-action="refresh">Refresh</button>{% endif %}
   </div>
   <div class="toast alert hidden" data-error role="alert"></div>

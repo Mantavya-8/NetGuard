@@ -6,17 +6,54 @@
 {% block content %}
 <main class="auth-shell">
   <section class="auth-brand-panel">
-    <p class="brand">NETGUARD</p>
-    <p class="eyebrow">NETWORK SECURITY PLATFORM</p>
-    <h1>See what your network is exposing.</h1>
+    <p class="brand"><img class="brand-mark" src="{{ url_for('static', filename='netguard-logo.png') }}" width="32" height="32" alt="" />NetGuard</p>
+    <p class="eyebrow">Network security workspace</p>
+    <h1>Find the signal in your <span class="title-keyword">attack surface.</span></h1>
     <p class="lead">
-      A focused workspace for authorized discovery, vulnerability analysis,
-      and remediation tracking.
+      Assess with permission. Prioritize with evidence. Track every fix.
     </p>
+    <div class="auth-visual" aria-hidden="true">
+      <svg viewBox="0 0 620 270" role="presentation" focusable="false">
+        <defs>
+          <pattern id="auth-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+            <path d="M28 0H0V28" fill="none" stroke="currentColor" stroke-opacity=".08" />
+          </pattern>
+          <linearGradient id="auth-link" x1="0" y1="1" x2="1" y2="0">
+            <stop stop-color="currentColor" stop-opacity=".18" />
+            <stop offset="1" stop-color="currentColor" stop-opacity=".82" />
+          </linearGradient>
+          <radialGradient id="auth-core">
+            <stop stop-color="currentColor" stop-opacity=".2" />
+            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="620" height="270" fill="url(#auth-grid)" />
+        <circle class="auth-orbit auth-orbit-outer" cx="310" cy="135" r="103" />
+        <circle class="auth-orbit auth-orbit-inner" cx="310" cy="135" r="67" />
+        <circle cx="310" cy="135" r="58" fill="url(#auth-core)" />
+        <g class="auth-network-lines" fill="none" stroke="url(#auth-link)" stroke-width="1.5">
+          <path d="M310 135 105 70 53 117M310 135 196 43 153 37M310 135 486 56 555 84M310 135 516 171 575 221M310 135 203 225 92 202M310 135 385 220 457 235" />
+          <path d="M105 70 196 43M486 56 516 171M203 225 92 202M105 70 92 202" stroke-dasharray="3 6" opacity=".55" />
+        </g>
+        <g class="auth-network-nodes">
+          <circle cx="53" cy="117" r="4" /><circle cx="105" cy="70" r="6" />
+          <circle cx="153" cy="37" r="4" /><circle cx="196" cy="43" r="5" />
+          <circle cx="486" cy="56" r="6" /><circle cx="555" cy="84" r="4" />
+          <circle cx="516" cy="171" r="5" /><circle cx="575" cy="221" r="4" />
+          <circle cx="457" cy="235" r="5" /><circle cx="385" cy="220" r="4" />
+          <circle cx="203" cy="225" r="5" /><circle cx="92" cy="202" r="6" />
+        </g>
+        <g class="auth-shield">
+          <path d="M310 91 342 103v25c0 23-14 40-32 50-18-10-32-27-32-50v-25z" />
+          <path d="m297 128 9 9 18-20" />
+        </g>
+      </svg>
+      <span class="auth-visual-label">Authorized assessment workflow</span>
+    </div>
     <ul class="feature-list">
-      <li><span>01</span> Quick and deep Nmap scans</li>
-      <li><span>02</span> CVE matching with confidence</li>
-      <li><span>03</span> Actionable PDF assessments</li>
+      <li><span aria-hidden="true"></span> Discover assets with Nmap</li>
+      <li><span aria-hidden="true"></span> Prioritize findings with risk context</li>
+      <li><span aria-hidden="true"></span> Track remediation and share reports</li>
     </ul>
   </section>
   <section class="auth-card">

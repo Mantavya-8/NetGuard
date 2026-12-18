@@ -6,9 +6,9 @@
 {% block content %}
 <main class="auth-shell single-auth">
   <section class="auth-brand-panel compact-brand">
-    <a class="brand" href="{{ url_for('auth.login') }}">NETGUARD</a>
+    <a class="brand" href="{{ url_for('auth.login') }}"><img class="brand-mark" src="{{ url_for('static', filename='netguard-logo.png') }}" width="32" height="32" alt="" />NetGuard</a>
     <p class="eyebrow">AUTHORIZED ACCESS</p>
-    <h1>Build a safer view of your network.</h1>
+    <h1>Build a safer view of your <span class="title-keyword">network.</span></h1>
     <p class="lead">
       Create a viewer account to review authorized assessment reports.
     </p>

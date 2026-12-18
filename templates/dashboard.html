@@ -10,41 +10,68 @@
 {% block workspace_content %}
 <main class="page dashboard" data-dashboard='{{ summary | tojson }}'>
   <div class="heading dashboard-heading">
-    <h1>Risk dashboard</h1>
-    {% if user.role != "viewer" and not config.DEMO_MODE %}
-    <a class="button" href="{{ url_for('scans.scan') }}">New scan</a>
-    {% endif %}
+    <div class="dashboard-intro">
+      <p class="eyebrow">AUTHORIZED SECURITY OVERVIEW</p>
+      <h1>Security <span class="title-keyword">dashboard</span></h1>
+      <p class="dashboard-summary">Risk posture, exposure, and assessment activity.</p>
+      <div class="dashboard-trust" aria-label="Security controls">
+        <span><b aria-hidden="true">✓</b> Authorized scope enforced</span>
+        <span><b aria-hidden="true">✓</b> Role-based access</span>
+        <span><b aria-hidden="true">✓</b> Audit logged</span>
+      </div>
+    </div>
+    <div class="dashboard-hero-orbit" aria-hidden="true">
+      <svg viewBox="0 0 240 160" focusable="false">
+        <circle cx="120" cy="80" r="48"/><circle cx="120" cy="80" r="68"/><circle cx="120" cy="80" r="88"/>
+        <path d="M120 12v136M52 80h136M72 32l96 96M168 32 72 128"/>
+        <circle class="orbit-node" cx="188" cy="80" r="3"/><circle class="orbit-node" cx="72" cy="32" r="3"/>
+      </svg>
+      <span>NETGUARD <i></i> OPERATIONAL VIEW</span>
+    </div>
+    <div class="dashboard-actions">
+      {% if user.role != "viewer" and not config.DEMO_MODE %}
+      <a class="button dashboard-action" href="{{ url_for('scans.scan') }}">Start an assessment</a>
+      {% endif %}
+      <a class="button secondary" href="{{ url_for('main.workspace', view='vulnerabilities') }}">Review findings</a>
+    </div>
   </div>
 
   <section class="posture-grid">
-    <article class="dashboard-card posture-card">
+    <article class="dashboard-card posture-card{% if posture_grade %} risk-{{ posture_grade | lower }}{% endif %}">
       <div class="panel-heading">
         <h2>Risk posture</h2>
         <span>Last 30 days</span>
       </div>
       {% if summary.score is not none %}
-      <div class="posture-value">
-        <div><strong>{{ '%.1f' | format(summary.score) }}</strong><span> / 100</span></div>
-        <div class="grade grade-{{ posture_grade | lower }}" aria-label="Grade {{ posture_grade }}">{{ posture_grade }}</div>
+      <div class="posture-readout">
+        <div class="posture-gauge risk-{{ posture_grade | lower }}" style="--risk-score: {{ summary.score }}" aria-hidden="true">
+          <div class="posture-gauge-core">
+            <strong>{{ '%.1f' | format(summary.score) }}</strong>
+            <span>risk score</span>
+          </div>
+        </div>
+        <div class="posture-context">
+          <div class="grade grade-{{ posture_grade | lower }}" aria-label="Grade {{ posture_grade }}">{{ posture_grade }}</div>
+          {% if summary.score_delta is not none %}
+          <p class="trend-note {% if summary.score_delta > 0 %}trend-up{% endif %}">
+            {% if summary.score_delta > 0 %}↑{% elif summary.score_delta < 0 %}↓{% else %}→{% endif %}
+            {% if summary.score_delta == 0 %}No change{% else %}{{ '%+.1f' | format(summary.score_delta) }} points{% endif %}
+            vs. prior period
+          </p>
+          {% endif %}
+          <p class="muted posture-caption">Average latest finding score in this period.</p>
+        </div>
       </div>
-      <meter min="0" max="100" value="{{ summary.score }}" aria-label="Average risk score">{{ summary.score }} / 100</meter>
-      {% if summary.score_delta is not none %}
-      <p class="trend-note {% if summary.score_delta > 0 %}trend-up{% endif %}">
-        {% if summary.score_delta > 0 %}↑{% elif summary.score_delta < 0 %}↓{% else %}→{% endif %}
-        {% if summary.score_delta == 0 %}No change{% else %}{{ '%+.1f' | format(summary.score_delta) }} points{% endif %}
-        vs. the prior 30 days
-      </p>
-      {% endif %}
-      <p class="muted posture-caption">Average of each finding’s latest assessment in the period.</p>
+      <meter class="posture-meter" min="0" max="100" value="{{ summary.score }}" aria-label="Average risk score">{{ summary.score }} / 100</meter>
       {% else %}
       <p class="empty-state">No risk assessments in the last 30 days.</p>
       {% endif %}
     </article>
     <div class="kpi-grid">
       {% for item in summary.kpis %}
-      <article class="dashboard-card kpi">
+      <article class="dashboard-card kpi kpi-{{ item.label | lower | replace(' ', '-') }}" data-reveal>
         <h2>{{ item.label }}</h2>
-        <strong>{{ item.value }}</strong>
+        <strong data-count="{{ item.value }}">{{ item.value }}</strong>
         {% if item.delta is defined %}
         <span>{{ '%+d' | format(item.delta) }} vs. prior 30 days</span>
         {% elif item.new is defined %}
@@ -55,7 +82,7 @@
     </div>
   </section>
 
-  <div class="dashboard-charts">
+  <div class="dashboard-charts dashboard-trends">
     <section class="dashboard-card">
       <div class="panel-heading"><h2>Finding observations</h2><span>Last 8 weeks</span></div>
       {% if summary.trend | sum(attribute='total') %}
@@ -82,7 +109,7 @@
     </section>
   </div>
 
-  <div class="dashboard-charts">
+  <div class="dashboard-charts dashboard-assets">
     <section class="dashboard-card">
       <div class="panel-heading"><h2>Highest-risk assets</h2><span>Last 30 days</span></div>
       {% if summary.assets %}
