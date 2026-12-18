@@ -65,8 +65,8 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
                 try:
                     epss_score = kev_present = None
                     if finding.get("cve_id"):
-                        epss_row = connection.execute("SELECT score FROM epss_intelligence WHERE cve_id = ?", (str(finding["cve_id"]).upper(),)).fetchone()
-                        kev_row = connection.execute("SELECT 1 FROM kev_intelligence WHERE cve_id = ?", (str(finding["cve_id"]).upper(),)).fetchone()
+                        epss_row = connection.execute("SELECT score FROM epss_intelligence WHERE cve_id = ? AND julianday('now')-julianday(fetched_at) BETWEEN 0 AND 7", (str(finding["cve_id"]).upper(),)).fetchone()
+                        kev_row = connection.execute("SELECT 1 FROM kev_intelligence WHERE cve_id = ? AND julianday('now')-julianday(fetched_at) BETWEEN 0 AND 7", (str(finding["cve_id"]).upper(),)).fetchone()
                         epss_score = float(epss_row[0]) if epss_row else None
                         kev_present = bool(kev_row) if kev_row is not None else None
                     risk_inputs.append((record["id"], finding["id"], RiskInputs(cvss=finding.get("cvss"), epss=epss_score, asset_criticality=asset.get("criticality"), kev=kev_present, internet_exposed=bool(asset.get("internet_exposed")))))

@@ -268,3 +268,20 @@ def test_confidence_and_score_identity(monkeypatch):
     monkeypatch.setattr(cve_matcher, "match_cpe", lambda cpe: ("CVE-2020-4321", 9.9))
     cve_matcher.enrich_findings([record])
     assert (record["cvss"], record["cve_id"]) == (0, "CVE-2020-1234")
+
+def test_intelligence_outage(test_app, monkeypatch, caplog):
+    import cve_matcher
+    import risk
+
+    def offline(*args, **kwargs):
+        raise OSError("fixture")
+
+    monkeypatch.setattr(cve_matcher, "urlopen", offline)
+    monkeypatch.setattr(risk, "urlopen", offline)
+    monkeypatch.setattr(risk.time, "sleep", lambda delay: None)
+    assert risk.refresh_epss("CVE-2020-1234") is None
+    assert risk.refresh_kev_catalog() == 0
+    row = {"cpe": "fixture", "title": "service"}
+    cve_matcher.enrich_findings([row])
+    assert "unavailable" in caplog.text.lower()
+    assert "unavailable" in row["evidence"].lower()

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from contextlib import nullcontext
 import os
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -78,9 +79,13 @@ def _json_request(url: str, headers: dict[str, str] | None = None, retries: int 
     for attempt in range(retries + 1):
         try:
             with urlopen(request, timeout=8) as response:
-                return json.load(response)
-        except Exception:
+                data = json.load(response)
+                if not isinstance(data, dict):
+                    raise ValueError("Unexpected feed")
+                return data
+        except (OSError, ValueError, TypeError):
             if attempt == retries:
+                logging.warning("Intelligence service unavailable after %d attempts", attempt + 1)
                 return {}
             time.sleep(0.25 * (2**attempt))
     return {}
@@ -114,7 +119,14 @@ def refresh_epss(cve_id: str) -> dict[str, object] | None:
     item = (payload.get("data") or [None])[0]
     if not item:
         return None
-    result = {"cve_id": cve_id.upper(), "score": float(item.get("epss", 0)), "percentile": float(item.get("percentile", 0)), "score_date": item.get("date"), "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    try:
+        score, percentile = float(item["epss"]), float(item["percentile"])
+        if not (0 <= score <= 1 and 0 <= percentile <= 1):
+            raise ValueError("Invalid probabilities")
+    except (KeyError, ValueError, TypeError):
+        logging.warning("EPSS data unavailable")
+        return None
+    result = {"cve_id": cve_id.upper(), "score": score, "percentile": percentile, "score_date": item.get("date"), "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with database.get_connection() as connection:
         connection.execute("INSERT OR REPLACE INTO epss_intelligence (cve_id, score, percentile, score_date, fetched_at) VALUES (?, ?, ?, ?, ?)", tuple(result.values()))
     return result

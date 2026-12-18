@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import json
 import os
+import logging
+import time
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from vulnerability import severity_from_cvss
 import database
+
+
+lookup_state = ContextVar('lookup_state', default='absent')
 
 
 def _score(vulnerability: dict) -> float | None:
@@ -20,11 +26,13 @@ def _score(vulnerability: dict) -> float | None:
 
 def match_cpe(cpe: str) -> tuple[str | None, float | None]:
     """Return a possible match; a CPE match alone does not prove exploitability."""
+    lookup_state.set("absent")
     if not cpe:
         return None, None
     with database.get_connection() as connection:
-        cached = connection.execute("SELECT cve_id, cvss FROM cpe_intelligence_cache WHERE cpe = ?", (cpe,)).fetchone()
-        if cached:
+        cached = connection.execute("SELECT cve_id, cvss, julianday('now')-julianday(fetched_at) AS age FROM cpe_intelligence_cache WHERE cpe = ?", (cpe,)).fetchone()
+        if cached and cached["age"] is not None and 0 <= cached["age"] < 1:
+            lookup_state.set("cached")
             return cached["cve_id"], cached["cvss"]
     headers = {"User-Agent": "NetGuard/1.0"}
     if api_key := os.environ.get("NVD_API_KEY"):
@@ -36,12 +44,17 @@ def match_cpe(cpe: str) -> tuple[str | None, float | None]:
     )
     try:
         with urlopen(request, timeout=8) as response:
-            vulnerabilities = json.load(response).get("vulnerabilities", [])
-    except Exception:
+            vulnerabilities = json.load(response)["vulnerabilities"]
+            if not isinstance(vulnerabilities, list):
+                raise ValueError("Invalid feed")
+            ranked = sorted(vulnerabilities, key=lambda item: float(_score(item) or 0), reverse=True)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        lookup_state.set("stale" if cached else "unavailable")
+        logging.warning("NVD lookup unavailable")
         return None, None
-    ranked = sorted(vulnerabilities, key=lambda item: _score(item) or 0, reverse=True)
     if not ranked:
         return None, None
+    lookup_state.set("fresh")
     cve = ranked[0].get("cve", {}).get("id")
     score = _score(ranked[0])
     with database.get_connection() as connection:
@@ -50,8 +63,21 @@ def match_cpe(cpe: str) -> tuple[str | None, float | None]:
 
 
 def enrich_findings(findings: list[dict[str, object]]) -> list[dict[str, object]]:
+    deadline = time.monotonic() + 24
+    results = {}
     for finding in findings:
-        cve_id, cvss = match_cpe(str(finding.get("cpe", "")))
+        cpe = str(finding.get("cpe") or "")
+        if not cpe:
+            continue
+        if cpe not in results:
+            if time.monotonic() >= deadline:
+                results[cpe] = (None, None, "unavailable")
+            else:
+                lookup_state.set("absent")
+                results[cpe] = (*match_cpe(cpe), lookup_state.get())
+        cve_id, cvss, state = results[cpe]
+        if state in {"unavailable", "stale"}:
+            finding["evidence"] = f"{finding.get('evidence', '')} [NVD {state}]"
         if not cve_id:
             continue
         if finding.get("cve_id"):
