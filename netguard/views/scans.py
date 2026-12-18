@@ -153,9 +153,7 @@ def retry_scan(scan_id: int):
 @role_required("administrator", "security_analyst")
 def scan_queue_api():
     user = current_user()
-    jobs = list_jobs()
-    if user["role"] != "administrator":
-        jobs = [job for job in jobs if job["owner_id"] == user["id"]]
+    jobs = list_jobs(owner_id=None if user["role"] == "administrator" else user["id"])
     return jsonify(jobs)
 
 

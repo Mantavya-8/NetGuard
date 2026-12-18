@@ -4,7 +4,7 @@ import json
 
 from flask import Blueprint, abort, jsonify, request
 
-from database.assets import list_assets, update_asset
+from database.assets import asset_access, list_assets, update_asset
 from database.audit import audit_event
 from database.scopes import list_scopes
 from assessment import assess_url
@@ -27,13 +27,17 @@ def assets_api():
 @role_required("administrator", "security_analyst")
 def asset_update_api(asset_id: int):
     user = current_user()
-    visible_assets = {asset["id"] for asset in list_assets(500, "", None if user["role"] == "administrator" else user["id"])}
-    if asset_id not in visible_assets:
+    if not asset_access(asset_id, None if user["role"] == "administrator" else user["id"]):
         abort(404)
     fields = {key: request.form[key] for key in ("display_name", "hostname", "domain_name", "mac_address", "os_name", "os_confidence", "owner", "department", "asset_group", "risk_level") if key in request.form}
-    for key in ("criticality", "internet_exposed"):
+    for key, low, high in (("criticality", 1, 5), ("internet_exposed", 0, 1)):
         if key in request.form:
-            fields[key] = int(request.form[key])
+            value = request.form.get(key, type=int)
+            if value is None or not low <= value <= high:
+                return jsonify(error=f"Invalid {key}"), 400
+            fields[key] = value
+    if "risk_level" in fields and fields["risk_level"] not in {"unknown","info","low","medium","high","critical"}:
+        return jsonify(error="Invalid risk level"), 400
     if "tags" in request.form:
         raw = request.form["tags"]
         try:

@@ -141,11 +141,11 @@ def requeue_job(job_id: int, error: str) -> bool:
         return bool(result.rowcount)
 
 
-def list_jobs(limit: int = 50) -> list[dict[str, Any]]:
+def list_jobs(limit: int = 50, owner_id: int | None = None) -> list[dict[str, Any]]:
     with get_connection() as connection:
         return [dict(row) for row in connection.execute(
-            "SELECT j.*, s.target, s.mode, s.owner_id FROM scan_jobs j JOIN scans s ON s.id = j.scan_id ORDER BY j.id DESC LIMIT ?",
-            (max(1, min(limit, 200)),),
+            "SELECT j.*, s.target, s.mode, s.owner_id FROM scan_jobs j JOIN scans s ON s.id = j.scan_id WHERE (? IS NULL OR s.owner_id=?) ORDER BY j.id DESC LIMIT ?",
+            (owner_id, owner_id, max(1, min(limit, 200))),
         )]
 
 

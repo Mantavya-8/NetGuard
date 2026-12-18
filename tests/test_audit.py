@@ -398,3 +398,20 @@ def test_registration_and_tags(client, login_as, monkeypatch, test_app):
     })
     assert response.status_code == 200
     assert json.loads(db.list_assets()[0]["tags"]) == ["web", "test"]
+
+def test_queue_filter_and_asset_validation(test_app, client, login_as):
+    from conftest import csrf
+
+    _, ids = test_app
+    db.import_scan("fixture", "owned", [{"title": "sample"}], ids["analyst"])
+    asset = db.list_assets()[0]["id"]
+    with db.get_connection() as con:
+        for index in range(52):
+            sid = con.execute("INSERT INTO scans(target,owner_id) VALUES('other',?) RETURNING id",
+                              (ids["admin"],)).fetchone()[0]
+            con.execute("INSERT INTO scan_jobs(scan_id) VALUES(?)", (sid,))
+    login_as("analyst", "Analyst-password-123")
+    assert len(client.get("/api/scan-queue").json) == 1
+    token = csrf(client, "/dashboard")
+    for value in ("no", "0", "6"):
+        assert client.post(f"/api/assets/{asset}", data={"criticality": value, "csrf_token": token}).status_code == 400

@@ -59,6 +59,7 @@ def get_scan(scan_id: int) -> dict[str, Any] | None:
 
 
 def list_scans(limit: int = 20, owner_id: int | None = None) -> list[dict[str, Any]]:
+    limit = max(1, min(limit, 500))
     with get_connection() as connection:
         query = (
             "SELECT s.*, COUNT(f.id) AS finding_count FROM scans s "

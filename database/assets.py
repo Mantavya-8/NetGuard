@@ -69,3 +69,10 @@ def list_assets(limit: int = 100, search: str = "", owner_id: int | None = None)
         query += " ORDER BY risk_level DESC, criticality DESC, display_name LIMIT ?"
         params.append(max(1, min(limit, 500)))
         return [dict(row) for row in connection.execute(query, params)]
+
+def asset_access(asset_id: int, owner_id: int | None) -> bool:
+    with get_connection() as connection:
+        return connection.execute(
+            "SELECT 1 FROM assets WHERE id=? AND (? IS NULL OR owner_id=?)",
+            (asset_id, owner_id, owner_id),
+        ).fetchone() is not None
