@@ -320,3 +320,11 @@ def test_dashboard_upload(client, login_as):
                            "report": (io.BytesIO(data), "report.xml")})
     assert response.status_code == 302
     assert db.list_scans()[0]["target"] == "127.0.0.1"
+
+def test_mixed_families():
+    from scope import authorize_target
+
+    rules = [dict(kind="cidr", value=value, allow_private=True)
+             for value in ("192.0.2.0/24", "2001:db8::/64")]
+    assert authorize_target("2001:db8::1", rules) == rules[1]
+    assert authorize_target("192.0.2.1", rules[::-1]) == rules[0]

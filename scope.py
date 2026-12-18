@@ -68,7 +68,8 @@ def _matches(scope: dict, target: str) -> bool:
     if kind == "ip":
         return target_network.num_addresses == 1 and target_network.network_address == ipaddress.ip_address(value)
     if kind == "cidr":
-        return target_network.subnet_of(ipaddress.ip_network(value, strict=False))
+        allowed = ipaddress.ip_network(value, strict=False)
+        return target_network.version == allowed.version and target_network.subnet_of(allowed)
     return False
 
 
