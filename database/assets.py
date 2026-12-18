@@ -22,7 +22,12 @@ def _asset_identity(host: str, target: str) -> tuple[str, str]:
 
 def _get_or_create_asset(connection: sqlite3.Connection, host: str, target: str, observed_at: str, owner_id: int | None = None) -> dict[str, Any]:
     identity_key, display_name = _asset_identity(host, target)
-    row = connection.execute("SELECT * FROM assets WHERE identity_key = ?", (identity_key,)).fetchone()
+    canonical = identity_key
+    identity_key = f"{owner_id}:{canonical}"
+    row = connection.execute(
+        "SELECT * FROM assets WHERE identity_key IN (?, ?) AND owner_id IS ?",
+        (identity_key, canonical, owner_id),
+    ).fetchone()
     if row:
         connection.execute("UPDATE assets SET last_seen = ?, owner_id = COALESCE(owner_id, ?), updated_at = ? WHERE id = ?", (observed_at, owner_id, observed_at, row["id"]))
         return dict(connection.execute("SELECT * FROM assets WHERE id = ?", (row["id"],)).fetchone())
@@ -31,10 +36,10 @@ def _get_or_create_asset(connection: sqlite3.Connection, host: str, target: str,
         """INSERT INTO assets (asset_uid, identity_key, display_name, hostname, primary_ip, owner_id, first_seen, last_seen)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
         (uid, identity_key, display_name, display_name if not display_name.replace(".", "").isdigit() else None,
-         display_name if identity_key.startswith("ip:") else None, owner_id, observed_at, observed_at),
+         display_name if canonical.startswith("ip:") else None, owner_id, observed_at, observed_at),
     )
     asset_id = connection.execute("SELECT last_insert_rowid()").fetchone()[0]
-    connection.execute("INSERT OR IGNORE INTO asset_identifiers (asset_id, kind, value) VALUES (?, ?, ?)", (asset_id, "host", display_name))
+    connection.execute("INSERT OR IGNORE INTO asset_identifiers (asset_id, kind, value) VALUES (?, ?, ?)", (asset_id, f"host:{owner_id}", display_name))
     return dict(connection.execute("SELECT * FROM assets WHERE id = ?", (asset_id,)).fetchone())
 
 

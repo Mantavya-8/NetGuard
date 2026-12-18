@@ -285,3 +285,14 @@ def test_intelligence_outage(test_app, monkeypatch, caplog):
     cve_matcher.enrich_findings([row])
     assert "unavailable" in caplog.text.lower()
     assert "unavailable" in row["evidence"].lower()
+
+def test_asset_counts_and_identity(test_app):
+    _, ids = test_app
+    records = [{"host": host, "title": "Service", "port": 443, "protocol": "tcp"}
+               for host in ["192.0.2.1", "192.0.2.2"]]
+    for uid in (ids["admin"], ids["analyst"]):
+        db.import_scan("fixture", "fixture", records, uid)
+        assert [row["vulnerability_count"] for row in db.list_assets(owner_id=uid)] == [1, 1]
+    db.import_scan("fixture", "a.test", [{"host": "", "title": "Fallback"}], ids["admin"])
+    db.import_scan("fixture", "b.test", [{"host": "", "title": "Fallback"}], ids["admin"])
+    assert len(db.list_finding_records(owner_id=ids["admin"])) == 4

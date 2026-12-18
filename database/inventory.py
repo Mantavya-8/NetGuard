@@ -34,9 +34,12 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
             return 0, []
         target = str(scan["target"])
         rows = connection.execute("SELECT * FROM findings WHERE scan_id = ?", (scan_id,)).fetchall()
+        touched = set()
         for row in rows:
             finding = safe_finding(dict(row))
             asset = _get_or_create_asset(connection, str(finding.get("host") or target), target, observed_at, scan["owner_id"])
+            finding["host"] = finding.get("host") or target
+            touched.add(asset["id"])
             if finding.get("port"):
                 connection.execute(
                     """INSERT OR IGNORE INTO asset_services
@@ -50,6 +53,10 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
                 connection.execute("INSERT INTO finding_records (fingerprint, owner_id, title, cve_id) VALUES (?, ?, ?, ?)", (fingerprint, scan["owner_id"], finding.get("title", "Finding"), finding.get("cve_id") or None))
                 record = connection.execute("SELECT * FROM finding_records WHERE fingerprint = ?", (fingerprint,)).fetchone()
                 created += 1
+            connection.execute(
+                "INSERT OR IGNORE INTO asset_findings(asset_id, finding_record_id) VALUES (?,?)",
+                (asset["id"], record["id"]),
+            )
             observation = connection.execute(
                 "INSERT OR IGNORE INTO finding_observations (finding_record_id, finding_id, scan_id, observed_at, reliable) VALUES (?, ?, ?, ?, ?)",
                 (record["id"], finding["id"], scan_id, observed_at, int(finding.get("confidence") in {"confirmed", "high"})),
@@ -72,12 +79,9 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
                     risk_inputs.append((record["id"], finding["id"], RiskInputs(cvss=finding.get("cvss"), epss=epss_score, asset_criticality=asset.get("criticality"), kev=kev_present, internet_exposed=bool(asset.get("internet_exposed")))))
                 except (TypeError, ValueError):
                     continue
-        connection.execute(
-            """UPDATE assets SET last_successful_scan = ?, vulnerability_count = (
-                SELECT COUNT(*) FROM finding_observations fo JOIN finding_records fr ON fr.id = fo.finding_record_id
-                WHERE fo.scan_id = ? AND fr.current_status IN ('open', 'in_progress', 'pending_verification', 'reopened')
-            ), updated_at = ? WHERE id IN (SELECT DISTINCT a.id FROM assets a JOIN asset_services s ON s.asset_id = a.id WHERE s.scan_id = ?)""",
-            (observed_at, scan_id, observed_at, scan_id),
+        connection.executemany(
+            "UPDATE assets SET last_successful_scan=?, updated_at=? WHERE id=?",
+            [(observed_at, observed_at, asset_id) for asset_id in touched],
         )
     for record_id, finding_id, inputs in risk_inputs:
         result = persist_risk_assessment(record_id, finding_id, inputs, transaction=transaction)
