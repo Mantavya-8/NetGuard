@@ -383,3 +383,18 @@ def test_read_only_actions(client, login_as):
         page = client.get("/workspace/" + view)
         assert page.status_code == 200
         assert action.encode() not in page.data
+
+def test_registration_and_tags(client, login_as, monkeypatch, test_app):
+    import json
+    from conftest import csrf
+
+    monkeypatch.setenv("NETGUARD_ALLOW_PUBLIC_REGISTRATION", "1")
+    assert b"at least 12 characters" in client.get("/register").data
+    login_as()
+    db.import_scan("test", "fixture", [{"title": "sample"}], test_app[1]["admin"])
+    asset = db.list_assets()[0]
+    response = client.post(f"/api/assets/{asset['id']}", data={
+        "csrf_token": csrf(client, "/dashboard"), "tags": "web, test, web",
+    })
+    assert response.status_code == 200
+    assert json.loads(db.list_assets()[0]["tags"]) == ["web", "test"]

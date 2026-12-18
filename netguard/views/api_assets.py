@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from flask import Blueprint, abort, jsonify, request
 
 from database.assets import list_assets, update_asset
@@ -33,7 +35,16 @@ def asset_update_api(asset_id: int):
         if key in request.form:
             fields[key] = int(request.form[key])
     if "tags" in request.form:
-        fields["tags"] = request.form["tags"]
+        raw = request.form["tags"]
+        try:
+            tags = json.loads(raw)
+        except ValueError:
+            tags = raw.split(",")
+        if not isinstance(tags, list):
+            tags = raw.split(",")
+        if any(not isinstance(tag, str) or len(tag) > 100 for tag in tags) or len(tags) > 100:
+            return jsonify(error="Invalid asset tags"), 400
+        fields["tags"] = json.dumps(list(dict.fromkeys(tag.strip() for tag in tags if tag.strip())))
     try:
         update_asset(asset_id, **fields)
     except (ValueError, TypeError) as error:

@@ -10,14 +10,13 @@
     <p class="eyebrow">AUTHORIZED ACCESS</p>
     <h1>Build a safer view of your network.</h1>
     <p class="lead">
-      Create your workspace account to run scans and review assessment
-      reports.
+      Create a viewer account to review authorized assessment reports.
     </p>
   </section>
   <section class="auth-card">
     <p class="eyebrow">GET STARTED</p>
     <h2>Create your account</h2>
-    <p class="muted">Use a strong password with at least 10 characters.</p>
+    <p class="muted">Use a strong password with at least {{ min_password_length }} characters.</p>
     {% if error %}
     <div class="alert">{{ error }}</div>
     {% endif %}

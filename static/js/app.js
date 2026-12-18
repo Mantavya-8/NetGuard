@@ -87,7 +87,9 @@
       let tags = "";
       try {
         tags = JSON.parse(asset.tags || "[]").join(", ");
-      } catch (_) {}
+      } catch (_) {
+        tags = asset.tags || "";
+      }
       if (root.dataset.role === "viewer") actions.textContent = "Read-only";
       else actions.appendChild(
         button("Edit", "edit-asset", asset.id, {
