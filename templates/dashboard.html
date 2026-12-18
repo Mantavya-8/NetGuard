@@ -156,7 +156,8 @@
       enctype="multipart/form-data"
     >
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      <input type="file" name="report" accept=".xml" required />
+      <label for="xml-report">XML file (all hosts must share an approved scope)</label>
+          <input id="xml-report" type="file" name="report" accept=".xml" required />
       <button class="button secondary" type="submit">Import XML</button>
     </form>
   </div>

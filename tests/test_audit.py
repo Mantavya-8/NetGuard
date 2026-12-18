@@ -309,3 +309,14 @@ def test_weak_recurrence(test_app):
         con.execute("UPDATE finding_records SET updated_at='2000-01-01' WHERE id=?", (record,))
     db.import_scan("fixture", "fixture", [dict(item, confidence="confirmed")], ids["admin"])
     assert db.list_finding_records()[0]["current_status"] == "reopened"
+
+def test_dashboard_upload(client, login_as):
+    import io
+    from conftest import csrf
+
+    login_as()
+    data = b"<report><result><host>127.0.0.1</host></result></report>"
+    response = client.post("/import", data={"csrf_token": csrf(client, "/dashboard"),
+                           "report": (io.BytesIO(data), "report.xml")})
+    assert response.status_code == 302
+    assert db.list_scans()[0]["target"] == "127.0.0.1"

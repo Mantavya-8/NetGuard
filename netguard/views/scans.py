@@ -77,7 +77,9 @@ def import_report():
             temporary.write(content)
             temp_path = Path(temporary.name)
         source, findings = parse_security_report(temp_path)
-        target = validate_target(request.form.get("target", source))
+        if not findings:
+            raise ValueError("No supported report entries")
+        target = validate_target(request.form.get("target") or str(findings[0]["host"]))
         user = current_user()
         rules = list_scopes(None if user["role"] == "administrator" else user["id"])
         selected = authorize_target(target, rules, resolve_dns=False)
