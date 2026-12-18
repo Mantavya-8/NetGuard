@@ -328,3 +328,28 @@ def test_mixed_families():
              for value in ("192.0.2.0/24", "2001:db8::/64")]
     assert authorize_target("2001:db8::1", rules) == rules[1]
     assert authorize_target("192.0.2.1", rules[::-1]) == rules[0]
+
+def test_cookie_boundaries(monkeypatch):
+    from email.message import Message
+    from unittest.mock import MagicMock
+    import assessment
+
+    conn = MagicMock()
+    response = conn.getresponse.return_value.__enter__.return_value
+    response.headers = Message()
+    response.status = 200
+    response.read.return_value = b""
+    monkeypatch.setattr(assessment, "HTTPConnection", lambda *a, **kw: conn)
+    monkeypatch.setattr(assessment.socket, "create_connection", lambda *a, **kw: MagicMock())
+
+    def warnings():
+        result = assessment.assess_url("http://127.0.0.1", [
+            {"kind": "ip", "value": "127.0.0.1", "allow_private": 1}
+        ])
+        return [f for f in result["findings"] if f["title"].startswith("Cookie")]
+
+    assert warnings() == []
+    response.headers.add_header("Set-Cookie", "a=secret; Expires=Fri, 01 Jan 2038 00:00:00 GMT; Secure; HttpOnly")
+    response.headers.add_header("Set-Cookie", "b=securehttponly")
+    assert len(warnings()) == 1
+    assert "secret" not in str(warnings())

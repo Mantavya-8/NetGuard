@@ -94,9 +94,9 @@ def assess_url(url: str, scopes: list[dict], timeout: float = 8.0) -> dict[str, 
         findings.append({"title": "Server version disclosure", "severity": "low", "confidence": "confirmed", "evidence": headers["server"][:200]})
     if "access-control-allow-origin" in headers and headers["access-control-allow-origin"].strip() == "*" and headers.get("access-control-allow-credentials", "").lower() == "true":
         findings.append({"title": "Potentially unsafe credentialed CORS configuration", "severity": "high", "confidence": "confirmed", "evidence": "Access-Control-Allow-Origin: * with credentials enabled"})
-    for cookie in headers.get("set-cookie", "").split(","):
-        lower = cookie.lower()
-        if "secure" not in lower or "httponly" not in lower:
+    for cookie in response.headers.get_all("Set-Cookie", []):
+        flags = {item.strip().lower() for item in cookie.split(";")[1:]}
+        if not {"secure", "httponly"}.issubset(flags):
             findings.append({"title": "Cookie missing security attribute", "severity": "low", "confidence": "possible", "evidence": "Cookie attributes incomplete"})
     if 300 <= getattr(response, "status", 0) < 400 and response.headers.get("location"):
         findings.append({"title": "Redirect observed and not followed", "severity": "info", "confidence": "confirmed", "evidence": origin(response.headers["location"])})
