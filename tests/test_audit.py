@@ -296,3 +296,16 @@ def test_asset_counts_and_identity(test_app):
     db.import_scan("fixture", "a.test", [{"host": "", "title": "Fallback"}], ids["admin"])
     db.import_scan("fixture", "b.test", [{"host": "", "title": "Fallback"}], ids["admin"])
     assert len(db.list_finding_records(owner_id=ids["admin"])) == 4
+
+def test_weak_recurrence(test_app):
+    _, ids = test_app
+    item = {"title": "test", "host": "fixture", "confidence": "possible"}
+    db.import_scan("fixture", "fixture", [item], ids["admin"])
+    record = db.list_finding_records()[0]["id"]
+    db.set_finding_status(record, "fixed", ids["admin"])
+    db.import_scan("fixture", "fixture", [item], ids["admin"])
+    assert db.list_finding_records()[0]["current_status"] == "fixed"
+    with db.get_connection() as con:
+        con.execute("UPDATE finding_records SET updated_at='2000-01-01' WHERE id=?", (record,))
+    db.import_scan("fixture", "fixture", [dict(item, confidence="confirmed")], ids["admin"])
+    assert db.list_finding_records()[0]["current_status"] == "reopened"

@@ -29,7 +29,7 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
     risk_inputs: list[tuple[int, int, RiskInputs]] = []
     alerts = []
     with nullcontext(transaction) as connection:
-        scan = connection.execute("SELECT target, owner_id FROM scans WHERE id = ?", (scan_id,)).fetchone()
+        scan = connection.execute("SELECT target, owner_id, created_at FROM scans WHERE id = ?", (scan_id,)).fetchone()
         if not scan:
             return 0, []
         target = str(scan["target"])
@@ -66,7 +66,14 @@ def write_inventory(transaction, scan_id: int) -> tuple[int, list[tuple]]:
                     "INSERT OR IGNORE INTO detection_evidence (finding_id, detection_method, affected_endpoint, supporting_evidence, detected_at, detection_confidence, scanner_rule_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (finding["id"], finding.get("match_source") or "scanner observation", f"{finding.get('host', target)}:{finding.get('port', '')}", str(finding.get("evidence") or "")[:4000], observed_at, finding.get("confidence") or "informational", finding.get("match_source")),
                 )
-                if record["current_status"] == "fixed":
+                if (
+                    record["current_status"] == "fixed"
+                    and finding.get("confidence") in {"confirmed", "high"}
+                    and connection.execute(
+                        "SELECT julianday(?) > julianday(?)",
+                        (scan["created_at"], record["updated_at"]),
+                    ).fetchone()[0]
+                ):
                     connection.execute("UPDATE finding_records SET current_status = 'reopened', updated_at = ? WHERE id = ?", (observed_at, record["id"]))
                     connection.execute("INSERT INTO finding_status_history (finding_record_id, old_status, new_status, note) VALUES (?, ?, 'reopened', ?)", (record["id"], "fixed", "Reliable recurrence observed in a later scan"))
                 try:
