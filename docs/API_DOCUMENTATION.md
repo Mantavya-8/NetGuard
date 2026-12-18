@@ -18,3 +18,11 @@ Authenticated APIs use the existing session and CSRF protections.
 | `GET /api/notifications` | In-app notifications |
 | `GET /api/audit` | Administrator-only audit records |
 | `GET /api/remediation/metrics` | SLA/remediation metrics |
+| `GET /scopes` | Administrator scope and analyst-grant management page |
+| `POST /scopes/<id>/grants` | Grant an administrator-owned scope to a security analyst |
+| `POST /scopes/<id>/grants/<analyst_id>/revoke` | Revoke an analyst scope grant |
+
+Scope grants preserve the original scope owner and all scope limits. Analysts
+can queue only scans covered by their active grants; the worker checks the grant
+again before execution so revoked, expired, excluded, or out-of-port work is
+rejected. Viewers cannot receive or use assessment scope grants.

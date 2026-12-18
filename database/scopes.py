@@ -29,9 +29,20 @@ def create_scope(owner_id: int, *, kind: str, value: str, include_subdomains: bo
 def list_scopes(owner_id: int | None = None) -> list[dict[str, Any]]:
     with get_connection() as connection:
         if owner_id is None:
-            rows = connection.execute("SELECT * FROM authorized_scopes ORDER BY id DESC")
+            rows = connection.execute(
+                """SELECT authorized_scopes.*, users.role AS owner_role
+                   FROM authorized_scopes JOIN users ON users.id = authorized_scopes.owner_id
+                   ORDER BY authorized_scopes.id DESC"""
+            )
         else:
-            rows = connection.execute("SELECT * FROM authorized_scopes WHERE owner_id = ? ORDER BY id DESC", (owner_id,))
+            rows = connection.execute(
+                """SELECT DISTINCT authorized_scopes.*, owners.role AS owner_role
+                   FROM authorized_scopes JOIN users owners ON owners.id = authorized_scopes.owner_id
+                   LEFT JOIN scope_grants ON scope_grants.scope_id = authorized_scopes.id
+                   WHERE authorized_scopes.owner_id = ? OR scope_grants.analyst_id = ?
+                   ORDER BY authorized_scopes.id DESC""",
+                (owner_id, owner_id),
+            )
         return [dict(row) for row in rows]
 
 
@@ -52,6 +63,55 @@ def update_scope(scope_id: int, owner_id: int, **values: Any) -> None:
 
 def scopes_for_user(user_id: int) -> list[dict[str, Any]]:
     return list_scopes(user_id)
+
+
+def list_scope_grants() -> list[dict[str, Any]]:
+    with get_connection() as connection:
+        return [
+            dict(row)
+            for row in connection.execute(
+                """SELECT sg.scope_id, sg.analyst_id, sg.granted_by, sg.granted_at,
+                          u.username AS analyst_username
+                   FROM scope_grants sg JOIN users u ON u.id = sg.analyst_id
+                   ORDER BY sg.scope_id, u.username COLLATE NOCASE"""
+            )
+        ]
+
+
+def grant_scope(scope_id: int, analyst_id: int, granted_by: int) -> None:
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        analyst = connection.execute(
+            "SELECT role FROM users WHERE id = ?", (analyst_id,)
+        ).fetchone()
+        if analyst is None or analyst["role"] != "security_analyst":
+            raise ValueError("Choose an active security analyst.")
+        administrator = connection.execute(
+            "SELECT role FROM users WHERE id = ?", (granted_by,)
+        ).fetchone()
+        if administrator is None or administrator["role"] != "administrator":
+            raise ValueError("Only an administrator can grant scope access.")
+        scope = connection.execute(
+            """SELECT 1 FROM authorized_scopes s JOIN users u ON u.id = s.owner_id
+               WHERE s.id = ? AND u.role = 'administrator'""",
+            (scope_id,),
+        ).fetchone()
+        if scope is None:
+            raise ValueError("Only an administrator-owned scope can be granted.")
+        connection.execute(
+            "INSERT OR IGNORE INTO scope_grants(scope_id, analyst_id, granted_by) VALUES (?, ?, ?)",
+            (scope_id, analyst_id, granted_by),
+        )
+
+
+def revoke_scope_grant(scope_id: int, analyst_id: int) -> bool:
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM scope_grants WHERE scope_id = ? AND analyst_id = ?",
+            (scope_id, analyst_id),
+        )
+        return cursor.rowcount > 0
+
 
 def execution_scopes(user_id: int) -> list[dict[str, Any]]:
     from .users import get_user_by_id

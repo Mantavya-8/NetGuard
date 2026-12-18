@@ -1,16 +1,33 @@
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, jsonify, redirect, render_template, request, url_for
 
-from database.audit import list_audit_events
+from database.audit import audit_event, list_audit_events
 from database.notifications import list_notifications
-from database.scopes import create_scope, list_scopes
+from database.scopes import (
+    create_scope,
+    grant_scope,
+    list_scope_grants,
+    list_scopes,
+    revoke_scope_grant,
+)
+from database.users import list_users
 from scope import normalize_expiry, normalize_scope
 
 from ..security import current_user, login_required, role_required
 
-
 blueprint = Blueprint("api_admin", __name__)
+
+
+def _render_scopes(error: str | None = None):
+    scopes = list_scopes()
+    grants_by_scope: dict[int, list[dict]] = {}
+    for grant in list_scope_grants():
+        grants_by_scope.setdefault(grant["scope_id"], []).append(grant)
+    for scope in scopes:
+        scope["grants"] = grants_by_scope.get(scope["id"], [])
+    analysts = [user for user in list_users() if user["role"] == "security_analyst"]
+    return render_template("scopes.html", scopes=scopes, analysts=analysts, error=error)
 
 
 @blueprint.get("/api/notifications")
@@ -46,5 +63,40 @@ def scopes():
                          max_targets=max(1, int(request.form.get("max_targets", "1"))))
             return redirect(url_for("api_admin.scopes"))
         except (ValueError, TypeError, OverflowError) as error:
-            return render_template("scopes.html", scopes=list_scopes(), error=str(error)), 400
-    return render_template("scopes.html", scopes=list_scopes())
+            return _render_scopes(str(error)), 400
+    return _render_scopes()
+
+
+@blueprint.post("/scopes/<int:scope_id>/grants")
+@role_required("administrator")
+def scope_grant(scope_id: int):
+    try:
+        analyst_id = int(request.form["analyst_id"])
+        grant_scope(scope_id, analyst_id, current_user()["id"])
+    except (KeyError, ValueError, TypeError) as error:
+        return _render_scopes(str(error)), 400
+    audit_event(
+        current_user()["id"],
+        "scope_granted",
+        "scope",
+        str(scope_id),
+        "success",
+        f"analyst_id={analyst_id}",
+    )
+    return redirect(url_for("api_admin.scopes"))
+
+
+@blueprint.post("/scopes/<int:scope_id>/grants/<int:analyst_id>/revoke")
+@role_required("administrator")
+def scope_grant_revoke(scope_id: int, analyst_id: int):
+    if not revoke_scope_grant(scope_id, analyst_id):
+        abort(404)
+    audit_event(
+        current_user()["id"],
+        "scope_grant_revoked",
+        "scope",
+        str(scope_id),
+        "success",
+        f"analyst_id={analyst_id}",
+    )
+    return redirect(url_for("api_admin.scopes"))

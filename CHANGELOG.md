@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added administrator controls to grant and revoke administrator-owned assessment scopes for security analysts without changing scope ownership. Scan authorization and worker execution both enforce current grants, exclusions, expiry, and approved ports.
+
 ## 2.1.0 — 2026-11-26
 
 - Added a role-aware frontend workspace for inventory, vulnerability lifecycle, queue controls, schedules, scan comparison, risk, notifications, audit, remediation, and SLA metrics.

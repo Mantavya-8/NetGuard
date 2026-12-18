@@ -91,8 +91,11 @@ from .users import (
 )
 from .scopes import (
     create_scope as create_scope,
+    grant_scope as grant_scope,
     get_scope as get_scope,
     list_scopes as list_scopes,
+    list_scope_grants as list_scope_grants,
+    revoke_scope_grant as revoke_scope_grant,
     scopes_for_user as scopes_for_user,
     update_scope as update_scope,
 )

@@ -30,8 +30,27 @@
     <button class="button" type="submit">Add scope</button>
   </form>
   <div class="table-wrap">
-    <table><thead><tr><th>Type</th><th>Value</th><th>Expiry</th><th>Private/lab</th><th>Approved ports</th><th>Notes</th></tr></thead>
-      <tbody>{% for scope in scopes %}<tr><td>{{ scope.kind }}</td><td>{{ scope.value }}</td><td>{{ scope.expires_at or 'No expiry' }}</td><td>{{ 'Yes' if scope.allow_private else 'No' }}</td><td>{{ scope.approved_ports or 'Profile ports' }}</td><td>{{ scope.notes }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No authorized scopes.</td></tr>{% endfor %}</tbody>
+    <table><thead><tr><th>Type</th><th>Value</th><th>Expiry</th><th>Private/lab</th><th>Approved ports</th><th>Notes</th><th>Analyst grants</th><th>Grant scope</th></tr></thead>
+      <tbody>{% for scope in scopes %}<tr>
+        <td>{{ scope.kind }}</td><td>{{ scope.value }}</td><td>{{ scope.expires_at or 'No expiry' }}</td><td>{{ 'Yes' if scope.allow_private else 'No' }}</td><td>{{ scope.approved_ports or 'Profile ports' }}</td><td>{{ scope.notes }}</td>
+        <td>{% for grant in scope.grants %}
+          <form method="post" action="{{ url_for('api_admin.scope_grant_revoke', scope_id=scope.id, analyst_id=grant.analyst_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <span>{{ grant.analyst_username }}</span>
+            <button class="button secondary" type="submit" aria-label="Revoke {{ scope.value }} from {{ grant.analyst_username }}">Revoke</button>
+          </form>
+        {% else %}<span class="muted">No analyst access</span>{% endfor %}</td>
+        <td>{% if analysts and scope.owner_role == 'administrator' %}
+          <form method="post" action="{{ url_for('api_admin.scope_grant', scope_id=scope.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <label for="analyst-{{ scope.id }}">Security analyst</label>
+            <select id="analyst-{{ scope.id }}" name="analyst_id" required>
+              {% for analyst in analysts %}<option value="{{ analyst.id }}">{{ analyst.username }}</option>{% endfor %}
+            </select>
+            <button class="button secondary" type="submit">Grant scope</button>
+          </form>
+        {% else %}<span class="muted">Only administrator-owned scopes can be granted</span>{% endif %}</td>
+      </tr>{% else %}<tr><td colspan="8" class="muted">No authorized scopes.</td></tr>{% endfor %}</tbody>
     </table>
   </div>
 </main>
